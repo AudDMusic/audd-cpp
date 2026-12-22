@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
-// Recognize a long file via the enterprise endpoint. Returns all matches
-// (multiple chunks may match different songs).
+// Recognize the songs in a long file via the enterprise endpoint, with where
+// each one plays in the file.
 //
 //   ./recognize_enterprise https://example.com/long.mp3
 
@@ -17,12 +17,12 @@ int main(int argc, char** argv) {
     audd::AudD client("your-api-token"); // Get your API token at dashboard.audd.io
     try {
         audd::EnterpriseOptions opts;
-        opts.limit = 1; // cap each chunk to its single best match
+        opts.limit = 1; // recognize at most one 12-second chunk while you try it out
         auto matches = client.recognize_enterprise(std::string{argv[1]}, opts);
         int i = 1;
         for (const auto& m : matches) {
             std::cout << i++ << ". " << m.artist << " — " << m.title
-                      << " (timecode " << m.timecode << ")\n";
+                      << " (at " << m.start_seconds.value_or(0) << " s)\n";
         }
     } catch (const audd::AudDError& e) {
         std::cerr << "audd: " << e.what() << "\n";

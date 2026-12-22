@@ -11,10 +11,23 @@
 
 namespace audd {
 
+namespace {
+
+// Copying a parsed value recurses, so without a limit a small body with very
+// deep nesting would exhaust the stack.
+constexpr int kMaxNesting = 1000;
+
+bool check_nesting(int depth, nlohmann::json::parse_event_t, nlohmann::json&) {
+    if (depth > kMaxNesting) throw std::length_error("nested too deeply");
+    return true;
+}
+
+} // anonymous
+
 CallbackEvent parse_callback(const std::string& body) {
     nlohmann::json j;
     try {
-        j = nlohmann::json::parse(body);
+        j = nlohmann::json::parse(body, check_nesting);
     } catch (const std::exception& e) {
         throw AudDSerializationError(
             std::string("callback body is not valid JSON: ") + e.what(),
@@ -24,16 +37,16 @@ CallbackEvent parse_callback(const std::string& body) {
         throw AudDSerializationError("callback body is not a JSON object", body);
     }
     auto notif_it = j.find("notification");
-    if (notif_it != j.end()) {
+    if (notif_it != j.end() && notif_it->is_object()) {
         int outer_time = 0;
         auto t_it = j.find("time");
-        if (t_it != j.end() && !t_it->is_null()) {
-            try { outer_time = t_it->get<int>(); } catch (...) {}
+        if (t_it != j.end()) {
+            outer_time = static_cast<int>(internal::coerce_int(*t_it).value_or(0));
         }
         return internal::parse_stream_callback_notification(*notif_it, outer_time, body);
     }
     auto result_it = j.find("result");
-    if (result_it != j.end()) {
+    if (result_it != j.end() && result_it->is_object()) {
         return internal::parse_stream_callback_match(*result_it, body);
     }
     throw AudDSerializationError("callback body has neither result nor notification", body);

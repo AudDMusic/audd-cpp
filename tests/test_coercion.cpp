@@ -44,6 +44,7 @@ TEST_CASE("coerce_string renders scalars, rejects containers") {
     CHECK(coerce_string(J("false")).value() == "false");
     // Negative + large ints.
     CHECK(coerce_string(J("-42")).value() == "-42");
+    CHECK(coerce_string(J("18446744073709551615")).value() == "18446744073709551615");
     // Containers are not convertible.
     CHECK_FALSE(coerce_string(J(R"({"a":1})")).has_value());
     CHECK_FALSE(coerce_string(J("[1,2]")).has_value());
@@ -53,6 +54,13 @@ TEST_CASE("coerce_string renders scalars, rejects containers") {
 // ---------------------------------------------------------------------------
 // coerce_int
 // ---------------------------------------------------------------------------
+TEST_CASE("coerce_int doesn't convert a number that no 64-bit integer can hold") {
+    CHECK_FALSE(coerce_int(J("1e300")).has_value());
+    CHECK_FALSE(coerce_int(J("-1e300")).has_value());
+    CHECK_FALSE(coerce_int(J("18446744073709551615")).has_value());
+    CHECK(coerce_int(J("9007199254740992.0")).value() == 9007199254740992);
+}
+
 TEST_CASE("coerce_int parses numeric strings and truncates doubles") {
     CHECK(coerce_int(J("85")).value() == 85);
     // Numeric string.

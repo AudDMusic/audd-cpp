@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(audd-cpp VERSION 1.5.18 LANGUAGES CXX)
+project(audd-cpp VERSION 1.6.0 LANGUAGES CXX)
 
 # ---------- options ----------
 option(AUDD_CXX20           "Build with C++20 instead of C++17"        OFF)
@@ -91,7 +91,9 @@ if(AUDD_BUILD_SHARED)
     set_target_properties(audd PROPERTIES
         OUTPUT_NAME "audd"
         VERSION   ${PROJECT_VERSION}
-        SOVERSION ${PROJECT_VERSION_MAJOR}
+        # Minor versions add fields to the result types, which changes their
+        # layout: a program has to be rebuilt for each.
+        SOVERSION ${PROJECT_VERSION_MAJOR}.${PROJECT_VERSION_MINOR}
         EXPORT_NAME audd
     )
     audd_apply_target(audd)

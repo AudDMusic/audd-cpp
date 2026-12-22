@@ -102,8 +102,9 @@ std::optional<double> parse_full_double(const std::string& s) {
 // num_to_string renders a JSON number as a string: integers without a decimal
 // point ("85"), doubles naturally ("8.5").
 std::string num_to_string(const nlohmann::json& v) {
-    if (v.is_number_integer())  return std::to_string(v.get<std::int64_t>());
+    // is_number_integer() is true for unsigned numbers as well.
     if (v.is_number_unsigned()) return std::to_string(v.get<std::uint64_t>());
+    if (v.is_number_integer())  return std::to_string(v.get<std::int64_t>());
     // Double. Integer-valued doubles render without a trailing ".0" ("85.0"
     // -> "85"); everything else uses nlohmann's shortest round-trippable form.
     double d = v.get<double>();
@@ -129,9 +130,17 @@ std::optional<std::string> coerce_string(const nlohmann::json& v) {
 }
 
 std::optional<std::int64_t> coerce_int(const nlohmann::json& v) {
+    if (v.is_number_unsigned()) {
+        const auto n = v.get<std::uint64_t>();
+        if (n > static_cast<std::uint64_t>(INT64_MAX)) return std::nullopt;
+        return static_cast<std::int64_t>(n);
+    }
     if (v.is_number_integer())  return v.get<std::int64_t>();
-    if (v.is_number_unsigned()) return static_cast<std::int64_t>(v.get<std::uint64_t>());
-    if (v.is_number_float())    return static_cast<std::int64_t>(v.get<double>()); // trunc toward 0
+    if (v.is_number_float()) {
+        const double d = v.get<double>();
+        if (!(d >= -9.2233720368547758e18 && d < 9.2233720368547758e18)) return std::nullopt;
+        return static_cast<std::int64_t>(d); // trunc toward 0
+    }
     if (v.is_boolean())         return v.get<bool>() ? 1 : 0;
     if (v.is_string())          return parse_full_int(v.get<std::string>());
     return std::nullopt; // object / array / null
@@ -383,6 +392,7 @@ EnterpriseChunkResult parse_enterprise_chunk(const nlohmann::json& j) {
         auto it = j.find("songs");
         if (it != j.end() && it->is_array()) {
             for (const auto& song : *it) {
+                if (!song.is_object()) continue;
                 EnterpriseMatch m;
                 m.score        = j_int(song, "score");
                 m.timecode     = j_str(song, "timecode");
@@ -412,6 +422,36 @@ EnterpriseChunkResult parse_enterprise_chunk(const nlohmann::json& j) {
     c.extras = extract_extras(j, {"songs", "offset"});
     c.raw_response = j.dump();
     return c;
+}
+
+std::optional<RecognitionResult> parse_recognition_body(const nlohmann::json& body) {
+    auto it = body.find("result");
+    if (it == body.end() || !it->is_object()) return std::nullopt;
+    return parse_recognition(*it);
+}
+
+std::vector<EnterpriseMatch> parse_enterprise_body(const nlohmann::json& body) {
+    std::vector<EnterpriseMatch> out;
+    const auto* chunks = result_array_or_null(body);
+    if (!chunks) return out;
+    for (const auto& j : *chunks) {
+        auto chunk = parse_enterprise_chunk(j);
+        // The chunk offset anchors the fragment within the user's file. Each
+        // match's start_offset / end_offset are milliseconds within the
+        // fragment; add the file anchor to get absolute file seconds. In whole
+        // milliseconds, divided once: 24 + 9.02 is 33.019999999999996, while
+        // 33020 / 1000 is 33.02.
+        auto base = offset_to_seconds(chunk.offset);
+        for (auto& song : chunk.songs) {
+            if (base) {
+                const double base_ms = std::round(*base * 1000.0);
+                song.start_seconds = (base_ms + song.start_offset) / 1000.0;
+                song.end_seconds   = (base_ms + song.end_offset) / 1000.0;
+            }
+            out.push_back(std::move(song));
+        }
+    }
+    return out;
 }
 
 LyricsResult parse_lyrics(const nlohmann::json& j) {
@@ -454,6 +494,9 @@ StreamCallbackSong parse_stream_callback_song(const nlohmann::json& j) {
     s.song_link    = j_str(j, "song_link");
     s.isrc         = j_str(j, "isrc");
     s.upc          = j_str(j, "upc");
+    if (const nlohmann::json* v = find_value(j, "audio_id")) {
+        if (auto n = coerce_id(*v)) s.audio_id = static_cast<int>(*n);
+    }
 
     if (j.is_object()) {
         auto it = j.find("apple_music");
@@ -472,7 +515,7 @@ StreamCallbackSong parse_stream_callback_song(const nlohmann::json& j) {
 
     s.extras = extract_extras(j, {
         "score", "artist", "title", "album", "release_date", "label",
-        "song_link", "isrc", "upc",
+        "song_link", "isrc", "upc", "audio_id",
         "apple_music", "spotify", "deezer", "napster", "musicbrainz",
     });
     return s;
@@ -490,7 +533,7 @@ StreamCallbackMatch parse_stream_callback_match(const nlohmann::json& result_obj
         auto it = result_obj.find("results");
         if (it != result_obj.end() && it->is_array()) {
             for (const auto& s : *it) {
-                songs.push_back(parse_stream_callback_song(s));
+                if (s.is_object()) songs.push_back(parse_stream_callback_song(s));
             }
         }
     }

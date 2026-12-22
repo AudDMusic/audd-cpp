@@ -16,7 +16,7 @@ Requires a C++17 compiler and libcurl (Ubuntu: `apt install libcurl4-openssl-dev
 include(FetchContent)
 FetchContent_Declare(audd
     GIT_REPOSITORY https://github.com/AudDMusic/audd-cpp.git
-    GIT_TAG        v1.5.18
+    GIT_TAG        v1.6.0
 )
 FetchContent_MakeAvailable(audd)
 target_link_libraries(your_app PRIVATE audd::audd)
@@ -25,7 +25,7 @@ target_link_libraries(your_app PRIVATE audd::audd)
 To install it once for every project instead:
 
 ```sh
-git clone --branch v1.5.18 https://github.com/AudDMusic/audd-cpp.git
+git clone --branch v1.6.0 https://github.com/AudDMusic/audd-cpp.git
 cmake -S audd-cpp -B audd-cpp/build
 cmake --build audd-cpp/build
 sudo cmake --install audd-cpp/build
@@ -33,7 +33,7 @@ sudo cmake --install audd-cpp/build
 
 Then use `find_package(audd CONFIG REQUIRED)` in place of the `FetchContent` lines.
 
-Get your API token at [dashboard.audd.io](https://dashboard.audd.io).
+Get your API token at [dashboard.audd.io](https://dashboard.audd.io). The first 300 requests are free.
 
 Identify a song hosted at a URL:
 
@@ -64,7 +64,19 @@ Identify a song from a local file path:
 auto result = client.recognize(audd::SourceFilePath{"/path/to/clip.mp3"});
 ```
 
-`recognize()` accepts a `std::string` (auto-classified as URL or file path), an explicit `audd::SourceUrl` / `audd::SourceFilePath`, or an `audd::SourceBytes` carrying raw audio bytes. For longer audio files, use `recognize_enterprise(source, opts)`, which returns `std::vector<EnterpriseMatch>` across the file's chunks. Each match carries the same core tags plus `score`, `isrc`, `upc`, and `start_seconds` / `end_seconds` — where the match plays in your file, in seconds. These are precise because the SDK requests accurate offsets by default; pass `opts.accurate_offsets = false` to turn that off. Behind them, `start_offset` / `end_offset` are the raw fragment-relative milliseconds. Access to `isrc`, `upc`, and `score` requires a Startup plan or higher — [contact us](mailto:api@audd.io) for enterprise features. A match from your [custom catalog](#custom-catalog-advanced) carries `audio_id` instead of artist/title; check `m.is_custom_match()` and read `*m.audio_id`.
+`recognize()` accepts a `std::string` (auto-classified as URL or file path), an explicit `audd::SourceUrl` / `audd::SourceFilePath`, or an `audd::SourceBytes` carrying raw audio bytes.
+
+For longer audio files, use `recognize_enterprise()`. Every 12 seconds of audio scanned counts as a request, so set `opts.limit`, the most 12-second chunks to recognize, while you try it out:
+
+```cpp
+audd::EnterpriseOptions opts;
+opts.limit = 1;
+for (const auto& m : client.recognize_enterprise(audd::SourceFilePath{"/path/to/long-recording.mp3"}, opts)) {
+    std::cout << m.start_seconds.value_or(0) << "s: " << m.artist << " - " << m.title << "\n";
+}
+```
+
+Each `EnterpriseMatch` carries the same core tags plus `score`, `isrc`, `upc`, and `start_seconds` / `end_seconds` — where the match plays in your file, in seconds. These are precise because the SDK requests accurate offsets by default; pass `opts.accurate_offsets = false` to turn that off. Behind them, `start_offset` / `end_offset` are the raw fragment-relative milliseconds. Access to `isrc`, `upc`, and `score` requires a Startup plan or higher — [contact us](mailto:api@audd.io) for enterprise features. A match from your [custom catalog](#custom-catalog-advanced) carries `audio_id` instead of artist/title; check `m.is_custom_match()` and read `*m.audio_id`.
 
 Every blocking method has an `_async` twin returning `std::future`: `recognize_async`, `recognize_enterprise_async`, `streams().add_async`, etc. Reach for the future-based form when you want non-blocking dispatch from a UI thread or want to fan out concurrent calls. Keep the `AudD` client alive until every future has completed — the async work borrows the client. The same applies to `streams().longpoll(...)`: keep the client alive until the poll is stopped.
 
@@ -223,7 +235,7 @@ cfg.on_deprecation = [](const std::string& msg) {
 audd::AudD client("your-api-token", cfg);
 ```
 
-Retries are conservative: connection-level failures (DNS, TCP, TLS) are retried up to `max_attempts` with exponential backoff. Post-upload errors are not retried — the server may have already done the metered work.
+A call is tried again when no connection could be made (DNS, TCP, TLS), up to `max_attempts` times in all, with exponential backoff. After a timeout, or when the connection breaks after the audio was sent, a recognition isn't sent again, because the server may already have it. HTTP errors aren't retried. Calls that only read, such as `streams().list()`, are tried again after any network failure. With `cfg.max_attempts = 1`, every call is sent once.
 
 ## Observability
 
@@ -273,22 +285,26 @@ for (const auto& s : streams.list()) {
 Inside your callback receiver, parse the POST body into a typed event:
 
 ```cpp
-auto event = audd::handle_callback(request_body);
-
-std::visit([](auto&& v) {
-    using T = std::decay_t<decltype(v)>;
-    if constexpr (std::is_same_v<T, audd::StreamCallbackMatch>) {
-        std::cout << "matched: " << v.song.artist << " - " << v.song.title << "\n";
-        for (const auto& alt : v.alternatives) {
-            std::cout << "  alt: " << alt.artist << " - " << alt.title << "\n";
+// Call this with the body of each POST, then answer 200 OK.
+void on_callback(const std::string& body) {
+    try {
+        auto event = audd::handle_callback(body);
+        if (const auto* match = audd::match_or_null(event)) {
+            std::cout << match->song.artist << " - " << match->song.title << "\n";
+        } else if (const auto* notification = audd::notification_or_null(event)) {
+            std::cout << "notification: " << notification->notification_message << "\n";
         }
-    } else if constexpr (std::is_same_v<T, audd::StreamCallbackNotification>) {
-        std::cout << "notification: " << v.notification_message << "\n";
+    } catch (const audd::AudDError& e) {
+        std::cerr << e.what() << "\n"; // not a callback
     }
-}, event);
+}
 ```
 
-`handle_callback(body)` and `parse_callback(body)` accept either `std::string` or raw bytes. The result is a `std::variant<StreamCallbackMatch, StreamCallbackNotification>`; every event reaches the right `if constexpr` branch.
+Answer `200 OK` to every POST on the callback path, and log a body you can't read: a callback that gets another status is [put in a queue and sent again](https://docs.audd.io/streams#using-callbacks).
+
+A match is one play of a song. `match->song` is the top match; `match->alternatives` can have other candidates for the same play, sometimes with a different artist or title.
+
+The event is a `std::variant<StreamCallbackMatch, StreamCallbackNotification>`, so `std::visit` works as well. For a body that isn't in a `std::string`, call `audd::parse_callback(data, length)`.
 
 See [`examples/streams_callback_handler.cpp`](./examples/streams_callback_handler.cpp) (using cpp-httplib) and [`examples/streams_setup.cpp`](./examples/streams_setup.cpp) for runnable code.
 

@@ -65,6 +65,8 @@ struct DeezerMetadata {
 };
 
 // NapsterMetadata is the Napster metadata block.
+//
+// Deprecated: Napster has shut down, and the API no longer returns its data.
 struct NapsterMetadata {
     std::string id;
     std::string name;
@@ -94,9 +96,8 @@ enum class StreamingProvider {
     Spotify,
     AppleMusic,
     Deezer,
-    // Napster links don't resolve: streaming_url(Napster) is "" unless a
-    // Napster metadata block carries a direct link, and streaming_urls()
-    // leaves Napster out.
+    // Deprecated: Napster has shut down. streaming_url(Napster) is "", and
+    // streaming_urls() leaves Napster out.
     Napster,
     YouTube,
 };
@@ -143,7 +144,7 @@ struct RecognitionResult {
     std::optional<AppleMusicMetadata> apple_music;
     std::optional<SpotifyMetadata>    spotify;
     std::optional<DeezerMetadata>     deezer;
-    std::optional<NapsterMetadata>    napster;
+    std::optional<NapsterMetadata>    napster; // Deprecated: always empty, Napster has shut down.
     std::vector<MusicBrainzEntry>     musicbrainz;
 
     std::map<std::string, nlohmann::json> extras;
@@ -167,8 +168,8 @@ struct RecognitionResult {
     //
     // Resolution order:
     //  1. Direct URL from the metadata block (apple_music.url,
-    //     spotify.external_urls.spotify, deezer.link, napster.href) when
-    //     the user requested that provider via opts.return_metadata.
+    //     spotify.external_urls.spotify, deezer.link) when the user
+    //     requested that provider via opts.return_metadata.
     //     Direct = no redirect, faster.
     //  2. lis.tn redirect when song_link is on lis.tn: "<song_link>?spotify",
     //     "?apple", "?deezer" or "?youtube". Napster has no redirect.

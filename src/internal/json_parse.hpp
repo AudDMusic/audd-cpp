@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <vector>
 
 #include <nlohmann/json.hpp>
 
@@ -43,6 +44,15 @@ std::optional<bool>         coerce_bool(const nlohmann::json& v);
 
 RecognitionResult                   parse_recognition(const nlohmann::json& j);
 EnterpriseChunkResult               parse_enterprise_chunk(const nlohmann::json& j);
+
+// parse_recognition_body returns the match in the answer to recognize(), or
+// std::nullopt when no song matched.
+std::optional<RecognitionResult>    parse_recognition_body(const nlohmann::json& body);
+
+// parse_enterprise_body returns every match in the answer to
+// recognize_enterprise(), with start_seconds / end_seconds filled in.
+std::vector<EnterpriseMatch>        parse_enterprise_body(const nlohmann::json& body);
+
 LyricsResult                        parse_lyrics(const nlohmann::json& j);
 Stream                              parse_stream(const nlohmann::json& j);
 

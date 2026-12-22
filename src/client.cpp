@@ -344,10 +344,7 @@ AudD::recognize(const Source& source, const RecognizeOptions& opts) {
         std::chrono::steady_clock::now() - start);
     internal_->emit_event(AudDEvent::Kind::Response, "recognize", url,
                           resp.request_id, resp.http_status, elapsed, 0);
-    auto body = decode_or_throw(resp, internal_->config.on_deprecation);
-    auto result_it = body.find("result");
-    if (result_it == body.end() || result_it->is_null()) return std::nullopt;
-    return internal::parse_recognition(*result_it);
+    return internal::parse_recognition_body(decode_or_throw(resp, internal_->config.on_deprecation));
 }
 
 std::future<std::optional<RecognitionResult>>
@@ -385,25 +382,7 @@ AudD::recognize_enterprise(const Source& source, const EnterpriseOptions& opts) 
         std::chrono::steady_clock::now() - start);
     internal_->emit_event(AudDEvent::Kind::Response, "recognize_enterprise", url,
                           resp.request_id, resp.http_status, elapsed, 0);
-    auto body = decode_or_throw(resp, internal_->config.on_deprecation);
-    std::vector<EnterpriseMatch> out;
-    const auto* result_arr = internal::result_array_or_null(body);
-    if (!result_arr) return out;
-    for (const auto& chunk : *result_arr) {
-        auto parsed = internal::parse_enterprise_chunk(chunk);
-        // The chunk offset anchors the fragment within the user's file. Each
-        // match's start_offset / end_offset are milliseconds within the
-        // fragment; add the file anchor to get absolute file seconds.
-        auto base = internal::offset_to_seconds(parsed.offset);
-        for (auto& song : parsed.songs) {
-            if (base) {
-                song.start_seconds = *base + song.start_offset / 1000.0;
-                song.end_seconds   = *base + song.end_offset / 1000.0;
-            }
-            out.push_back(std::move(song));
-        }
-    }
-    return out;
+    return internal::parse_enterprise_body(decode_or_throw(resp, internal_->config.on_deprecation));
 }
 
 std::future<std::vector<EnterpriseMatch>>

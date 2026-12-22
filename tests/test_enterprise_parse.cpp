@@ -8,28 +8,14 @@
 #include <audd/recognition.hpp>
 #include "internal/json_parse.hpp"
 
+using audd::internal::parse_enterprise_body;
 using audd::internal::parse_enterprise_chunk;
 using audd::internal::offset_to_seconds;
 
 namespace {
-// flatten mirrors the chunk-flattening + offset anchoring performed in
-// AudD::recognize_enterprise: it walks the parsed chunks, computes each
-// match's absolute file position from the chunk offset plus the
-// fragment-relative start_offset/end_offset, and returns the flat vector.
+// flatten returns the matches of an answer with this `result`.
 std::vector<audd::EnterpriseMatch> flatten(const nlohmann::json& result) {
-    std::vector<audd::EnterpriseMatch> out;
-    for (const auto& chunk : result) {
-        auto parsed = parse_enterprise_chunk(chunk);
-        auto base = offset_to_seconds(parsed.offset);
-        for (auto& song : parsed.songs) {
-            if (base) {
-                song.start_seconds = *base + song.start_offset / 1000.0;
-                song.end_seconds   = *base + song.end_offset / 1000.0;
-            }
-            out.push_back(std::move(song));
-        }
-    }
-    return out;
+    return parse_enterprise_body({{"status", "success"}, {"result", result}});
 }
 } // namespace
 
@@ -82,6 +68,21 @@ TEST_CASE("enterprise flatten anchors start_seconds/end_seconds to the file") {
     CHECK_FALSE(matches[1].end_seconds.has_value());
     CHECK(matches[1].start_offset == 500);
     CHECK(matches[1].end_offset == 9000);
+}
+
+TEST_CASE("start_seconds and end_seconds are exact to the millisecond") {
+    auto matches = flatten(nlohmann::json::parse(
+        R"([{"offset": "00:24", "songs": [{"start_offset": 9020, "end_offset": 9980}]}])"));
+    REQUIRE(matches.size() == 1);
+    CHECK(matches[0].start_seconds.value() == 33.02);
+    CHECK(matches[0].end_seconds.value() == 33.98);
+}
+
+TEST_CASE("enterprise list entries that are no objects are skipped") {
+    auto matches = flatten(nlohmann::json::parse(
+        R"([1, null, "x", [], {"offset": "00:12", "songs": [1, null, "x", {"title": "T"}]}, {"songs": "x"}])"));
+    REQUIRE(matches.size() == 1);
+    CHECK(matches[0].title == "T");
 }
 
 TEST_CASE("enterprise chunk parses songs array") {

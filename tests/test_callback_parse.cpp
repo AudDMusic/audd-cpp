@@ -3,8 +3,34 @@
 
 #include <doctest.h>
 
+#include <string>
+#include <vector>
+
 #include <audd/callback.hpp>
 #include <audd/error.hpp>
+
+namespace {
+
+audd::StreamCallbackMatch match_of(const std::string& body) {
+    auto ev = audd::parse_callback(body);
+    REQUIRE(audd::is_match(ev));
+    return std::get<audd::StreamCallbackMatch>(ev);
+}
+
+audd::StreamCallbackNotification notification_of(const std::string& body) {
+    auto ev = audd::parse_callback(body);
+    REQUIRE(audd::is_notification(ev));
+    return std::get<audd::StreamCallbackNotification>(ev);
+}
+
+std::string repeat(const std::string& s, int n) {
+    std::string out;
+    out.reserve(s.size() * static_cast<std::size_t>(n));
+    for (int i = 0; i < n; ++i) out += s;
+    return out;
+}
+
+} // namespace
 
 TEST_CASE("parse_callback decodes a single-result match") {
     std::string body = R"({
@@ -82,6 +108,71 @@ TEST_CASE("parse_callback rejects empty results array") {
 
 TEST_CASE("parse_callback rejects invalid json") {
     CHECK_THROWS_AS(audd::parse_callback("{not json"), audd::AudDSerializationError);
+}
+
+TEST_CASE("a match keeps its good fields when others have the wrong type") {
+    auto m = match_of(R"({"result": {"radio_id": [7], "timestamp": {"a": 1}, "play_length": [1],
+                                     "results": [1, null, "x", {"title": 7, "score": "85"}]}})");
+    CHECK(m.song.title == "7");
+    CHECK(m.song.score == 85);
+    CHECK(m.alternatives.empty());
+    CHECK(m.radio_id == 0);
+    CHECK(m.timestamp.empty());
+    CHECK(m.play_length == 0);
+}
+
+TEST_CASE("a notification that is no object doesn't hide the recognized song") {
+    for (const std::string value : {"null", "\"x\"", "7", "[]", "[1]"}) {
+        CAPTURE(value);
+        CHECK(match_of(R"({"notification": )" + value +
+                       R"(, "result": {"results": [{"title": "T"}]}})").song.title == "T");
+    }
+}
+
+TEST_CASE("a song from the custom catalog has its audio_id") {
+    auto m = match_of(R"({"result": {"results": [{"audio_id": 42, "score": 90}, {"audio_id": "43"}]}})");
+    CHECK(m.song.audio_id == 42);
+    CHECK(m.song.extras.count("audio_id") == 0);
+    REQUIRE(m.alternatives.size() == 1);
+    CHECK(m.alternatives[0].audio_id == 43);
+    CHECK_FALSE(match_of(R"({"result": {"results": [{"title": "T"}]}})").song.audio_id.has_value());
+}
+
+TEST_CASE("the time of a notification is converted, or 0") {
+    const std::string rest = R"("notification": {"radio_id": [3], "notification_code": {"a": 1},
+                                                 "notification_message": "can't connect"}})";
+    CHECK(notification_of(R"({"time": 1766358000, )" + rest).time == 1766358000);
+    CHECK(notification_of(R"({"time": "1766358000", )" + rest).time == 1766358000);
+    for (const std::string value : {"{\"a\": 1}", "[1]", "null", "\"soon\"", "1e300"}) {
+        CAPTURE(value);
+        auto n = notification_of(R"({"time": )" + value + ", " + rest);
+        CHECK(n.time == 0);
+        CHECK(n.radio_id == 0);
+        CHECK(n.notification_code == 0);
+        CHECK(n.notification_message == "can't connect");
+    }
+}
+
+TEST_CASE("a body that is no callback throws AudDSerializationError") {
+    const std::vector<std::string> bodies = {
+        "", "hello", "null", "7", "\"x\"", "[]", "{}",
+        R"({"notification": null})", R"({"notification": []})", R"({"notification": "x"})",
+        R"({"result": null})", R"({"result": []})", R"({"result": "x"})", R"({"result": {}})",
+        R"({"result": {"results": null}})", R"({"result": {"results": "x"}})",
+        R"({"result": {"results": [1, null, "x", []]}})",
+        repeat("[", 100000), repeat("{\"a\":", 100000),
+    };
+    for (const auto& body : bodies) {
+        CAPTURE(body.substr(0, 60));
+        CHECK_THROWS_AS(audd::parse_callback(body), audd::AudDSerializationError);
+    }
+}
+
+TEST_CASE("a callback body that is nested too deeply throws AudDSerializationError") {
+    const int levels = 100000;
+    CHECK_THROWS_AS(audd::parse_callback(R"({"result": {"results": [{"title": "T"}], "x": )" +
+                                         repeat("[", levels) + repeat("]", levels) + "}}"),
+                    audd::AudDSerializationError);
 }
 
 TEST_CASE("handle_callback alias") {

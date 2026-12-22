@@ -48,7 +48,7 @@ cmake .. -DAUDD_CXX20=ON -DAUDD_BUILD_TESTS=ON -DAUDD_BUILD_EXAMPLES=ON
 - Retries cover connection-level failures (DNS, TCP, TLS) with backoff; post-upload errors aren't retried, and custom catalog `add()` is never retried automatically.
 - Source files start with `// SPDX-License-Identifier: MIT` and `// Copyright (c) 2026 AudD, LLC (https://audd.io)`.
 - README.md is the full reference. Update it when the public API changes.
-- The version is `VERSION` in `CMakeLists.txt` and `AUDD_CPP_VERSION` in `include/audd/version.hpp`; consumers pin release tags such as `v1.5.18`. Don't tag unless asked.
+- The version is `VERSION` in `CMakeLists.txt` and `AUDD_CPP_VERSION` in `include/audd/version.hpp`; consumers pin release tags such as `v1.6.0`. Don't tag unless asked.
 
 ## Using this SDK in another project
 
@@ -58,7 +58,7 @@ From the README (CMake):
 include(FetchContent)
 FetchContent_Declare(audd
     GIT_REPOSITORY https://github.com/AudDMusic/audd-cpp.git
-    GIT_TAG        v1.5.18
+    GIT_TAG        v1.6.0
 )
 FetchContent_MakeAvailable(audd)
 target_link_libraries(your_app PRIVATE audd::audd)

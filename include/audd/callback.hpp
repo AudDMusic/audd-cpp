@@ -18,11 +18,7 @@
 
 namespace audd {
 
-// StreamCallbackSong is one candidate song in a recognition match. Almost
-// every match has exactly one Song; multiple candidates only appear when the
-// same fingerprint resolves to several near-identical catalog records — and
-// the extra candidates may have different artist or title (variant releases,
-// near-duplicates).
+// StreamCallbackSong is one song in a StreamCallbackMatch.
 struct StreamCallbackSong {
     int         score = 0;
     std::string artist;
@@ -33,20 +29,20 @@ struct StreamCallbackSong {
     std::string song_link;
     std::string isrc;
     std::string upc;
+    std::optional<int> audio_id; // a song from your custom catalog
 
     std::optional<AppleMusicMetadata> apple_music;
     std::optional<SpotifyMetadata>    spotify;
     std::optional<DeezerMetadata>     deezer;
-    std::optional<NapsterMetadata>    napster;
+    std::optional<NapsterMetadata>    napster; // Deprecated: always empty, Napster has shut down.
     std::vector<MusicBrainzEntry>     musicbrainz;
 
     std::map<std::string, nlohmann::json> extras;
 };
 
-// StreamCallbackMatch is one recognition event from a stream callback or
-// longpoll. Carries the top match in `song`; extra candidates (which may
-// have a different artist or title — variant releases, near-duplicates) live
-// in `alternatives`.
+// StreamCallbackMatch is one play of a song, from a stream callback or
+// longpoll. `song` is the top match; `alternatives` can have other candidates
+// for the same play, sometimes with a different artist or title.
 struct StreamCallbackMatch {
     std::int64_t radio_id    = 0;
     std::string  timestamp;
@@ -77,11 +73,13 @@ struct StreamCallbackNotification {
 // exhaustive handling at the call site.
 using CallbackEvent = std::variant<StreamCallbackMatch, StreamCallbackNotification>;
 
-// parse_callback parses an AudD callback POST body into a typed event.
-// Recognition callbacks have an outer `result` block; notification
-// callbacks have a `notification` block; the discrimination is by-key.
+// parse_callback parses an AudD callback POST body into a typed event: a
+// match when it carries a `result`, a notification when it carries a
+// `notification`.
 //
-// Throws AudDSerializationError on malformed input.
+// Throws AudDSerializationError when the body is neither. Answer 200 OK to
+// every POST on the callback path anyway, and log such a body: a callback that
+// gets another status is put in a queue and sent again.
 CallbackEvent parse_callback(const std::string& body);
 
 // parse_callback overload that accepts raw bytes (e.g. from a frame buffer).

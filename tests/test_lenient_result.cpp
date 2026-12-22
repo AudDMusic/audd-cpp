@@ -7,7 +7,21 @@
 
 #include "internal/json_parse.hpp"
 
+using audd::internal::parse_recognition_body;
 using audd::internal::result_array_or_null;
+
+TEST_CASE("recognize: a result that is no object is no match") {
+    for (const std::string value : {"null", "[]", "[1]", "\"x\"", "42", "true"}) {
+        CAPTURE(value);
+        CHECK_FALSE(parse_recognition_body(
+            nlohmann::json::parse(R"({"status":"success","result":)" + value + "}")).has_value());
+    }
+    CHECK_FALSE(parse_recognition_body(nlohmann::json::parse(R"({"status":"success"})")).has_value());
+
+    auto match = parse_recognition_body(nlohmann::json::parse(R"({"status":"success","result":{"title":"T"}})"));
+    REQUIRE(match.has_value());
+    CHECK(match->title == "T");
+}
 
 // On status=success with a wrong-typed `result`, the list endpoints
 // (recognize_enterprise, streams().list, advanced().find_lyrics) must degrade
