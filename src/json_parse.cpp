@@ -8,6 +8,7 @@
 #include <charconv>
 #include <cmath>
 #include <cstdint>
+#include <limits>
 #include <optional>
 #include <set>
 #include <string>
@@ -32,7 +33,7 @@ namespace {
 //   string  <- number rendered without a trailing ".0" for integers; bool as
 //              "true"/"false"; object/array -> default.
 //   int     <- double truncated toward zero; full-string-validated numeric
-//              string; bool -> 0/1; else default.
+//              string; bool -> 0/1; else, or if it doesn't fit, default.
 //   double  <- int; full-string-validated numeric string; else default.
 //   bool    <- number != 0; string via a strict case-insensitive, trimmed
 //              whitelist ("true"/"1"/"yes"/"on" -> true;
@@ -152,6 +153,13 @@ std::optional<std::int64_t> coerce_id(const nlohmann::json& v) {
     return coerce_int(v);
 }
 
+std::optional<int> fit_int(std::optional<std::int64_t> n) {
+    if (!n || *n < std::numeric_limits<int>::min() || *n > std::numeric_limits<int>::max()) {
+        return std::nullopt;
+    }
+    return static_cast<int>(*n);
+}
+
 std::optional<double> coerce_double(const nlohmann::json& v) {
     if (v.is_number())  return v.get<double>();
     if (v.is_boolean()) return v.get<bool>() ? 1.0 : 0.0;
@@ -198,8 +206,7 @@ std::string j_str(const nlohmann::json& j, const std::string& key) {
 int j_int(const nlohmann::json& j, const std::string& key) {
     const nlohmann::json* v = find_value(j, key);
     if (!v) return 0;
-    if (auto n = coerce_int(*v)) return static_cast<int>(*n);
-    return 0;
+    return fit_int(coerce_int(*v)).value_or(0);
 }
 
 bool j_bool(const nlohmann::json& j, const std::string& key) {
@@ -349,9 +356,7 @@ MusicBrainzEntry parse_musicbrainz(const nlohmann::json& j) {
 RecognitionResult parse_recognition(const nlohmann::json& j) {
     RecognitionResult r;
     r.timecode     = j_str(j, "timecode");
-    if (const nlohmann::json* v = find_value(j, "audio_id")) {
-        if (auto n = coerce_id(*v)) r.audio_id = static_cast<int>(*n);
-    }
+    if (const nlohmann::json* v = find_value(j, "audio_id")) r.audio_id = fit_int(coerce_id(*v));
     r.artist       = j_str(j, "artist");
     r.title        = j_str(j, "title");
     r.album        = j_str(j, "album");
@@ -397,7 +402,7 @@ EnterpriseChunkResult parse_enterprise_chunk(const nlohmann::json& j) {
                 m.score        = j_int(song, "score");
                 m.timecode     = j_str(song, "timecode");
                 if (const nlohmann::json* v = find_value(song, "audio_id")) {
-                    if (auto n = coerce_id(*v)) m.audio_id = static_cast<int>(*n);
+                    m.audio_id = fit_int(coerce_id(*v));
                 }
                 m.artist       = j_str(song, "artist");
                 m.title        = j_str(song, "title");
@@ -494,9 +499,7 @@ StreamCallbackSong parse_stream_callback_song(const nlohmann::json& j) {
     s.song_link    = j_str(j, "song_link");
     s.isrc         = j_str(j, "isrc");
     s.upc          = j_str(j, "upc");
-    if (const nlohmann::json* v = find_value(j, "audio_id")) {
-        if (auto n = coerce_id(*v)) s.audio_id = static_cast<int>(*n);
-    }
+    if (const nlohmann::json* v = find_value(j, "audio_id")) s.audio_id = fit_int(coerce_id(*v));
 
     if (j.is_object()) {
         auto it = j.find("apple_music");

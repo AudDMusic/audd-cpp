@@ -30,6 +30,7 @@ namespace audd::internal {
 //   coerce_int:    double -> truncate toward zero; numeric string -> full-
 //                  string strict parse (rejects "12abc"/nan/inf/hex);
 //                  bool -> 0/1; else nullopt.
+//   fit_int:       the number as an int; nullopt if it doesn't fit.
 //   coerce_double: int -> convert; numeric string -> strict parse; else nullopt.
 //   coerce_bool:   number -> !=0; string via a strict case-insensitive trimmed
 //                  whitelist ("true"/"1"/"yes"/"on" -> true;
@@ -37,6 +38,7 @@ namespace audd::internal {
 //                  else nullopt.
 std::optional<std::string>  coerce_string(const nlohmann::json& v);
 std::optional<std::int64_t> coerce_int(const nlohmann::json& v);
+std::optional<int>          fit_int(std::optional<std::int64_t> n);
 std::optional<double>       coerce_double(const nlohmann::json& v);
 std::optional<bool>         coerce_bool(const nlohmann::json& v);
 

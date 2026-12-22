@@ -41,7 +41,7 @@ CallbackEvent parse_callback(const std::string& body) {
         int outer_time = 0;
         auto t_it = j.find("time");
         if (t_it != j.end()) {
-            outer_time = static_cast<int>(internal::coerce_int(*t_it).value_or(0));
+            outer_time = internal::fit_int(internal::coerce_int(*t_it)).value_or(0);
         }
         return internal::parse_stream_callback_notification(*notif_it, outer_time, body);
     }

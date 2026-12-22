@@ -121,6 +121,28 @@ TEST_CASE("a match keeps its good fields when others have the wrong type") {
     CHECK(m.play_length == 0);
 }
 
+TEST_CASE("a number that doesn't fit an int leaves only its field empty") {
+    for (const std::string number : {"2147483648", "-2147483649", "5000000000", "\"5000000000\"",
+                                     "9223372036854775807", "99999999999999999999", "1e19", "-1e19"}) {
+        CAPTURE(number);
+        auto m = match_of(R"({"result": {"radio_id": 7, "play_length": )" + number +
+                          R"(, "results": [{"title": "T", "score": )" + number +
+                          R"(, "audio_id": )" + number + "}]}}");
+        CHECK(m.radio_id == 7);
+        CHECK(m.play_length == 0);
+        CHECK(m.song.title == "T");
+        CHECK(m.song.score == 0);
+        CHECK_FALSE(m.song.audio_id.has_value());
+
+        auto n = notification_of(R"({"notification": {"radio_id": 3, "notification_code": )" + number +
+                                 R"(, "notification_message": "can't connect"}, "time": )" + number + "}");
+        CHECK(n.radio_id == 3);
+        CHECK(n.notification_code == 0);
+        CHECK(n.notification_message == "can't connect");
+        CHECK(n.time == 0);
+    }
+}
+
 TEST_CASE("a notification that is no object doesn't hide the recognized song") {
     for (const std::string value : {"null", "\"x\"", "7", "[]", "[1]"}) {
         CAPTURE(value);
