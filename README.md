@@ -137,6 +137,7 @@ If you need provider-specific metadata blocks, opt in per call. Request only wha
 audd::RecognizeOptions opts;
 opts.return_metadata = {"apple_music", "spotify"};
 auto result = client.recognize("https://audd.tech/example.mp3", opts);
+if (!result) return; // no match
 
 if (result->apple_music) std::cout << "Apple Music: " << result->apple_music->url << "\n";
 if (result->spotify)     std::cout << "Spotify URI: " << result->spotify->uri << "\n";
