@@ -16,7 +16,7 @@ Requires a C++17 compiler and libcurl (Ubuntu: `apt install libcurl4-openssl-dev
 include(FetchContent)
 FetchContent_Declare(audd
     GIT_REPOSITORY https://github.com/AudDMusic/audd-cpp.git
-    GIT_TAG        v1.6.0
+    GIT_TAG        v1.5.18
 )
 FetchContent_MakeAvailable(audd)
 target_link_libraries(your_app PRIVATE audd::audd)
@@ -25,7 +25,7 @@ target_link_libraries(your_app PRIVATE audd::audd)
 To install it once for every project instead:
 
 ```sh
-git clone --branch v1.6.0 https://github.com/AudDMusic/audd-cpp.git
+git clone --branch v1.5.18 https://github.com/AudDMusic/audd-cpp.git
 cmake -S audd-cpp -B audd-cpp/build
 cmake --build audd-cpp/build
 sudo cmake --install audd-cpp/build
