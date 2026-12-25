@@ -3,8 +3,15 @@ project(audd-cpp VERSION 1.6.0 LANGUAGES CXX)
 
 # ---------- options ----------
 option(AUDD_CXX20           "Build with C++20 instead of C++17"        OFF)
-option(AUDD_BUILD_SHARED    "Build the shared (libaudd.so) target"     ON)
-option(AUDD_BUILD_STATIC    "Build the static (libaudd.a) target"      ON)
+# On Windows, a program that links to a DLL only starts if it finds the DLL, so
+# the static library is the default there.
+if(WIN32)
+    set(AUDD_BUILD_SHARED_DEFAULT OFF)
+else()
+    set(AUDD_BUILD_SHARED_DEFAULT ON)
+endif()
+option(AUDD_BUILD_SHARED    "Build the shared library (libaudd.so, libaudd.dylib, audd.dll)" ${AUDD_BUILD_SHARED_DEFAULT})
+option(AUDD_BUILD_STATIC    "Build the static library"                 ON)
 option(AUDD_BUILD_EXAMPLES  "Build runnable examples"                  OFF)
 option(AUDD_BUILD_TESTS     "Build the doctest-based test suite"       OFF)
 option(AUDD_INSTALL         "Generate install + CMake config rules"    ON)
@@ -38,10 +45,12 @@ set(AUDD_SOURCES
     src/custom_catalog.cpp
     src/advanced.cpp
     src/callback.cpp
+    src/file.cpp
     src/longpoll.cpp
     src/json_parse.cpp
     src/http_client.cpp
     src/md5.cpp
+    src/source_fields.cpp
 )
 
 set(AUDD_PUBLIC_HEADERS
@@ -78,8 +87,12 @@ function(audd_apply_target tgt)
     target_link_libraries(${tgt} PUBLIC CURL::libcurl Threads::Threads)
     target_compile_features(${tgt} PUBLIC
         $<IF:$<BOOL:${AUDD_CXX20}>,cxx_std_20,cxx_std_17>)
+    if(WIN32)
+        # NOMINMAX: windows.h would turn std::min and std::max into macros.
+        target_compile_definitions(${tgt} PRIVATE NOMINMAX _CRT_SECURE_NO_WARNINGS)
+    endif()
     if(MSVC)
-        target_compile_options(${tgt} PRIVATE /W4)
+        target_compile_options(${tgt} PRIVATE /W4 /utf-8)
     else()
         target_compile_options(${tgt} PRIVATE -Wall -Wextra -Wpedantic)
     endif()
@@ -95,6 +108,7 @@ if(AUDD_BUILD_SHARED)
         # layout: a program has to be rebuilt for each.
         SOVERSION ${PROJECT_VERSION_MAJOR}.${PROJECT_VERSION_MINOR}
         EXPORT_NAME audd
+        WINDOWS_EXPORT_ALL_SYMBOLS ON
     )
     audd_apply_target(audd)
     add_library(audd::audd ALIAS audd)
@@ -107,8 +121,15 @@ if(AUDD_BUILD_STATIC)
         OUTPUT_NAME "audd"
         EXPORT_NAME audd_static
     )
+    if(WIN32 AND AUDD_BUILD_SHARED)
+        # audd.lib is the import library of audd.dll.
+        set_target_properties(audd_static PROPERTIES OUTPUT_NAME "audd_static")
+    endif()
     audd_apply_target(audd_static)
     add_library(audd::audd_static ALIAS audd_static)
+    if(NOT AUDD_BUILD_SHARED)
+        add_library(audd::audd ALIAS audd_static)
+    endif()
 endif()
 
 # Pick a default for downstream consumers.
@@ -131,6 +152,9 @@ if(AUDD_BUILD_EXAMPLES)
         # use a callback-receiving HTTP server.
         target_include_directories(${ex_name} PRIVATE
             ${AUDD_VENDOR_INCLUDE}/cpp-httplib)
+        if(WIN32)
+            target_link_libraries(${ex_name} PRIVATE ws2_32)
+        endif()
     endforeach()
 endif()
 
@@ -144,6 +168,10 @@ if(AUDD_BUILD_TESTS)
         ${AUDD_VENDOR_INCLUDE}/doctest
         ${AUDD_VENDOR_INCLUDE}/cpp-httplib
         ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    if(WIN32)
+        target_link_libraries(audd_tests PRIVATE ws2_32) # for cpp-httplib
+        target_compile_definitions(audd_tests PRIVATE NOMINMAX DOCTEST_CONFIG_USE_STD_HEADERS)
+    endif()
     # Copies of the shared response fixtures from the audd-openapi repository.
     target_compile_definitions(audd_tests PRIVATE
         AUDD_TEST_FIXTURES_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures")
@@ -190,6 +218,11 @@ include(CMakeFindDependencyMacro)
 find_dependency(CURL)
 find_dependency(Threads)
 include(\${CMAKE_CURRENT_LIST_DIR}/auddTargets.cmake)
+# audd::audd is the shared library, or the static one if it's the only one.
+if(NOT TARGET audd::audd)
+    add_library(audd::audd INTERFACE IMPORTED)
+    set_target_properties(audd::audd PROPERTIES INTERFACE_LINK_LIBRARIES audd::audd_static)
+endif()
 ")
     write_basic_package_version_file(
         "${CMAKE_CURRENT_BINARY_DIR}/auddConfigVersion.cmake"

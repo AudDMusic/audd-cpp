@@ -16,9 +16,9 @@ namespace audd {
 // codes. The category is computed from the AudD error_code via
 // sentinel_for_code().
 enum class ErrorCategory {
-    Authentication,      // 900 / 901 / 903 — token problems
-    Quota,               // 902 — quota exceeded
-    Subscription,        // 904 / 905 — endpoint not enabled on token
+    Authentication,      // 900 / 901 / 903: token problems
+    Quota,               // 902: quota exceeded
+    Subscription,        // 904 / 905: endpoint not enabled on token
     CustomCatalogAccess, // overlay over Subscription for custom-catalog calls
     InvalidRequest,      // 50 / 51 / 600 / 601 / 602 / 700 / 701 / 702 / 906
     InvalidAudio,        // 300 / 400 / 500
@@ -32,7 +32,7 @@ enum class ErrorCategory {
     Serialization,       // 2xx with unparseable body
 };
 
-// category_name returns a stable string label for a category — useful for
+// category_name returns a stable string label for a category, useful for
 // log fields.
 inline const char* category_name(ErrorCategory c) noexcept {
     switch (c) {
@@ -101,7 +101,7 @@ public:
     int                                http_status  = 0;   // HTTP response status code.
     std::string                        request_id;         // X-Request-Id header from the response, if present.
     std::string                        request_method;     // Server's `request_api_method` field (informational).
-    std::string                        branded_message;    // "Artist — Title" string from a branded-denial response, if any. Empty otherwise.
+    std::string                        branded_message;    // "Artist - Title" string from a branded-denial response, if any. Empty otherwise.
     std::map<std::string, std::string> requested_params;   // Server's redacted echo of the request fields.
     std::string                        raw_response;       // Unparsed body. Empty if no body.
 
@@ -186,7 +186,7 @@ public:
     // before any byte of the request body was sent (DNS resolution, TCP
     // connect, TLS handshake, ...). Recognition and mutating POSTs are
     // auto-retried only in that case: once the body may have reached the
-    // server, the metered work may already be done — and billed — so the SDK
+    // server, the metered work may already be done (and billed), so the SDK
     // never silently re-sends it. false means "not provably pre-upload" and
     // is the conservative default.
     bool failed_before_upload() const noexcept { return failed_before_upload_; }

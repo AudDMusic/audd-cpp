@@ -7,6 +7,7 @@
 #define AUDD_TEST_SUPPORT_HPP
 
 #include <chrono>
+#include <cstdlib>
 #include <fstream>
 #include <functional>
 #include <sstream>
@@ -17,6 +18,16 @@
 #include <httplib.h>
 
 namespace audd_test {
+
+// set_env sets an environment variable, or removes it if `value` is empty.
+inline void set_env(const char* name, const std::string& value) {
+#ifdef _WIN32
+    _putenv_s(name, value.c_str());
+#else
+    if (value.empty()) unsetenv(name);
+    else setenv(name, value.c_str(), 1);
+#endif
+}
 
 // read_fixture returns the text of tests/fixtures/<name>.
 inline std::string read_fixture(const std::string& name) {

@@ -68,7 +68,7 @@ struct StreamCallbackNotification {
     std::string                           raw_response;
 };
 
-// CallbackEvent is the typed result of parse_callback / handle_callback —
+// CallbackEvent is the typed result of parse_callback / handle_callback:
 // exactly one of (match, notification). std::variant<...> guarantees
 // exhaustive handling at the call site.
 using CallbackEvent = std::variant<StreamCallbackMatch, StreamCallbackNotification>;

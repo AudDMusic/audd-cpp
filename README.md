@@ -22,6 +22,8 @@ FetchContent_MakeAvailable(audd)
 target_link_libraries(your_app PRIVATE audd::audd)
 ```
 
+On Windows, Microsoft's compiler can't build version 1.5.18. Until the next version is out, write `GIT_TAG main`, run `vcpkg install curl`, and pass vcpkg's toolchain file to CMake: `-DCMAKE_TOOLCHAIN_FILE=C:/path/to/vcpkg/scripts/buildsystems/vcpkg.cmake`.
+
 To install it once for every project instead:
 
 ```sh
@@ -64,7 +66,7 @@ Identify a song from a local file path:
 auto result = client.recognize(audd::SourceFilePath{"/path/to/clip.mp3"});
 ```
 
-`recognize()` accepts a `std::string` (auto-classified as URL or file path), an explicit `audd::SourceUrl` / `audd::SourceFilePath`, or an `audd::SourceBytes` carrying raw audio bytes.
+`recognize()` accepts a `std::string` (auto-classified as URL or file path), a `std::filesystem::path`, an explicit `audd::SourceUrl` / `audd::SourceFilePath`, or an `audd::SourceBytes` carrying raw audio bytes.
 
 For longer audio files, use `recognize_enterprise()`. Every 12 seconds of audio scanned counts as a request, so set `opts.limit`, the most 12-second chunks to recognize, while you try it out:
 
@@ -130,6 +132,8 @@ for (const auto& [provider, url] : result->streaming_urls()) {
     std::cout << "  " << audd::streaming_provider_name(provider) << " -> " << url << "\n";
 }
 ```
+
+All texts are UTF-8, also the paths of files. On Windows, call `SetConsoleOutputCP(CP_UTF8)` before you print them to the console.
 
 If you need provider-specific metadata blocks, opt in per call. Request only what you need — each provider you ask for adds latency:
 

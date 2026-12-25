@@ -11,6 +11,7 @@
 #include <mutex>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include <audd/advanced.hpp>
@@ -94,10 +95,16 @@ public:
     // returns status=success with result=null (no match).
     //
     // `source` accepts:
-    //   - std::string — an HTTP(S) URL or an existing file path
-    //   - SourceUrl / SourceFilePath / SourceBytes — explicit forms
+    //   - std::string: an HTTP(S) URL or an existing file path
+    //   - SourceUrl / SourceFilePath / SourceBytes: explicit forms
+    //   - std::filesystem::path: an existing file
     std::optional<RecognitionResult>
     recognize(const Source& source, const RecognizeOptions& opts = {});
+    template <typename Path, if_path<Path> = 0>
+    std::optional<RecognitionResult>
+    recognize(const Path& file, const RecognizeOptions& opts = {}) {
+        return recognize(Source{utf8_path(file)}, opts);
+    }
 
     // The `_async` methods run on a background thread that borrows this
     // client. Keep the AudD object alive until every future they return has
@@ -105,14 +112,29 @@ public:
     // still pending is undefined behavior.
     std::future<std::optional<RecognitionResult>>
     recognize_async(Source source, RecognizeOptions opts = {});
+    template <typename Path, if_path<Path> = 0>
+    std::future<std::optional<RecognitionResult>>
+    recognize_async(const Path& file, RecognizeOptions opts = {}) {
+        return recognize_async(Source{utf8_path(file)}, std::move(opts));
+    }
 
     // recognize_enterprise sends `source` to the enterprise endpoint and
     // returns the matches across all chunks. Empty vector when no matches.
     std::vector<EnterpriseMatch>
     recognize_enterprise(const Source& source, const EnterpriseOptions& opts = {});
+    template <typename Path, if_path<Path> = 0>
+    std::vector<EnterpriseMatch>
+    recognize_enterprise(const Path& file, const EnterpriseOptions& opts = {}) {
+        return recognize_enterprise(Source{utf8_path(file)}, opts);
+    }
 
     std::future<std::vector<EnterpriseMatch>>
     recognize_enterprise_async(Source source, EnterpriseOptions opts = {});
+    template <typename Path, if_path<Path> = 0>
+    std::future<std::vector<EnterpriseMatch>>
+    recognize_enterprise_async(const Path& file, EnterpriseOptions opts = {}) {
+        return recognize_enterprise_async(Source{utf8_path(file)}, std::move(opts));
+    }
 
     // Sub-clients. Lazily constructed; all share state with the parent.
     StreamsClient&       streams();

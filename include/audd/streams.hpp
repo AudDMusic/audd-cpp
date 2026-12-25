@@ -88,7 +88,7 @@ public:
     // stopping. The poll's requests carry no api_token.
     //
     // On entry, runs a preflight get_callback_url() unless
-    // opts.skip_callback_check is set or this client has no api_token —
+    // opts.skip_callback_check is set or this client has no api_token:
     // catches the common silent-failure mode where no callback URL is
     // configured, by throwing an AudDInvalidRequestError that says how to
     // set one.

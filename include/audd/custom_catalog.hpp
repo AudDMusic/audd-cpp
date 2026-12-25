@@ -19,7 +19,7 @@ class AudD; // forward
 // recognition, use AudD::recognize (or AudD::recognize_enterprise to scan
 // beyond the first 12 seconds of a file). This client manipulates your **private
 // fingerprint catalog** so AudD's recognition can later identify *your own*
-// tracks for *your account only*. Requires special access — contact
+// tracks for *your account only*. Requires special access: contact
 // api@audd.io if you need it enabled.
 class CustomCatalogClient {
 public:
@@ -37,6 +37,16 @@ public:
     // **Reminder: this is NOT for music recognition.**
     void add(int audio_id, const Source& source);
     std::future<void> add_async(int audio_id, Source source);
+
+    // The same with a std::filesystem::path.
+    template <typename Path, if_path<Path> = 0>
+    void add(int audio_id, const Path& file) {
+        add(audio_id, Source{utf8_path(file)});
+    }
+    template <typename Path, if_path<Path> = 0>
+    std::future<void> add_async(int audio_id, const Path& file) {
+        return add_async(audio_id, Source{utf8_path(file)});
+    }
 
 private:
     AudD* parent_;

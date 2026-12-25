@@ -42,9 +42,60 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: The public headers are plain ASCII
+        run: "! grep -rnP '[^\\x00-\\x7F]' include"
       - run: sudo apt-get update && sudo apt-get install -y libcurl4-openssl-dev
       - run: |
           mkdir -p build && cd build
           cmake .. -DAUDD_CXX20=ON -DAUDD_BUILD_TESTS=ON -DAUDD_BUILD_EXAMPLES=ON
       - run: cmake --build build -j
       - run: ctest --test-dir build --output-on-failure
+      - name: Use it from another project
+        run: |
+          cmake -S tests/consumer -B consumer -DFETCHCONTENT_SOURCE_DIR_AUDD="$PWD"
+          cmake --build consumer -j
+          consumer/consumer
+
+  windows:
+    # A new platform: its result doesn't decide yet.
+    continue-on-error: true
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    env:
+      TOOLCHAIN: C:/vcpkg/scripts/buildsystems/vcpkg.cmake
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install libcurl
+        run: /c/vcpkg/vcpkg install curl:x64-windows
+
+      - name: Configure
+        run: cmake -S . -B build -DCMAKE_TOOLCHAIN_FILE="$TOOLCHAIN" -DAUDD_BUILD_TESTS=ON -DAUDD_BUILD_EXAMPLES=ON
+
+      - name: Build
+        run: cmake --build build --config Release --parallel
+
+      - name: Test
+        run: ctest --test-dir build -C Release --output-on-failure
+
+      - name: Use it from another project
+        run: |
+          cmake -S tests/consumer -B consumer -DCMAKE_TOOLCHAIN_FILE="$TOOLCHAIN" -DFETCHCONTENT_SOURCE_DIR_AUDD="$(pwd -W)"
+          cmake --build consumer --config Release --parallel
+          consumer/Release/consumer.exe
+
+      - name: Install it, and use it from another project
+        run: |
+          cmake --install build --config Release --prefix installed
+          cmake -S tests/consumer -B installed-consumer -DCMAKE_TOOLCHAIN_FILE="$TOOLCHAIN" -DINSTALLED=ON -Daudd_DIR="$(pwd -W)/installed/lib/cmake/audd"
+          cmake --build installed-consumer --config Release
+          installed-consumer/Release/consumer.exe
+
+      - name: Use it as a DLL
+        run: |
+          cmake -S tests/consumer -B dll -DCMAKE_TOOLCHAIN_FILE="$TOOLCHAIN" -DFETCHCONTENT_SOURCE_DIR_AUDD="$(pwd -W)" -DAUDD_BUILD_SHARED=ON -DCMAKE_RUNTIME_OUTPUT_DIRECTORY="$(pwd -W)/dll/bin"
+          cmake --build dll --config Release --parallel
+          dll/bin/Release/consumer.exe

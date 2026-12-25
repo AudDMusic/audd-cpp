@@ -9,13 +9,13 @@ This repository is the official C++ SDK for the AudD music recognition API: a C+
 - `include/audd/source.hpp`, `streams.hpp`, `longpoll.hpp`, `callback.hpp`, `custom_catalog.hpp`, `advanced.hpp`, `version.hpp` (`AUDD_CPP_VERSION`)
 - `src/*.cpp`: the implementation; `src/internal/`: HTTP client, JSON parsing (`json_parse.hpp`), retry policy, longpoll internals
 - `vendor/`: nlohmann/json, plus doctest and cpp-httplib for the tests
-- `tests/`: doctest suite; HTTP tests run against a local cpp-httplib server, data in `tests/fixtures/`
+- `tests/`: doctest suite; HTTP tests run against a local cpp-httplib server, data in `tests/fixtures/`; `tests/consumer/` is a project that uses the SDK as the README describes it
 - `examples/`: example programs
 - `CMakeLists.txt`: options `AUDD_CXX20`, `AUDD_BUILD_TESTS`, `AUDD_BUILD_EXAMPLES` (OFF by default), `AUDD_BUILD_SHARED`, `AUDD_BUILD_STATIC`, `AUDD_INSTALL`
 
 ## Commands
 
-What CI runs (`.github/workflows/ci.yml`, Ubuntu and macOS). Dependencies: `sudo apt-get update && sudo apt-get install -y libcurl4-openssl-dev` on Ubuntu, `brew install curl` on macOS. Then:
+What CI runs (`.github/workflows/ci.yml`, Ubuntu, macOS and Windows). Dependencies: `sudo apt-get update && sudo apt-get install -y libcurl4-openssl-dev` on Ubuntu, `brew install curl` on macOS, `vcpkg install curl` on Windows (and vcpkg's toolchain file for CMake). Then:
 
 ```sh
 mkdir -p build
@@ -39,7 +39,9 @@ cmake .. -DAUDD_CXX20=ON -DAUDD_BUILD_TESTS=ON -DAUDD_BUILD_EXAMPLES=ON
 
 ## Conventions a change must keep
 
-- Code must compile as C++17 and as C++20.
+- Code must compile as C++17 and as C++20, with GCC, Clang and Microsoft's compiler.
+- Public headers are plain ASCII: Microsoft's compiler reads them in the system's code page. They must also work after `windows.h`, whose `min` and `max` are macros.
+- Names of files are UTF-8 on Windows: open them with `internal::open_file()`, and turn a `std::filesystem::path` into text with `audd::utf8_path()`.
 - Parsing never throws on a missing or wrong-typed field: a convertible scalar is coerced, anything else leaves the field empty and the rest of the result survives. Exceptions come only from `status: error` responses, undecodable JSON, transport failures and invalid caller input. `tests/test_lenient_result.cpp` and `tests/test_coercion.cpp` cover this; extend them when you add a field.
 - `recognize()` returns an empty `std::optional` when the request succeeded and no song matched. That is not an error.
 - Every blocking method has an `_async` twin returning `std::future` (`recognize_async`, `recognize_enterprise_async`, `streams().add_async`, ...); add both for a new method.

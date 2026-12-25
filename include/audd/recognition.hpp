@@ -20,7 +20,7 @@ namespace audd {
 // SDK release.
 
 // AppleMusicMetadata is the Apple Music metadata block on a recognition.
-// All fields are best-effort optional — the AudD payload is rich and
+// All fields are best-effort optional: the AudD payload is rich and
 // changes over time.
 struct AppleMusicMetadata {
     std::string artist_name;

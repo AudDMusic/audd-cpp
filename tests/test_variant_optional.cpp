@@ -7,6 +7,7 @@
 #include <doctest.h>
 
 #include <audd/audd.hpp>
+#include "test_support.hpp"
 
 TEST_CASE("RecognitionResult has optional metadata blocks") {
     audd::RecognitionResult r;
@@ -58,9 +59,9 @@ TEST_CASE("strict() throws on missing token") {
     // Save and clear AUDD_API_TOKEN if set.
     const char* saved = std::getenv("AUDD_API_TOKEN");
     std::string saved_str = saved ? saved : "";
-    unsetenv("AUDD_API_TOKEN");
+    audd_test::set_env("AUDD_API_TOKEN", "");
     CHECK_THROWS_AS(audd::AudD::strict(""), audd::AudDMissingApiTokenError);
-    if (!saved_str.empty()) setenv("AUDD_API_TOKEN", saved_str.c_str(), 1);
+    audd_test::set_env("AUDD_API_TOKEN", saved_str);
 }
 
 TEST_CASE("version constant is exposed and shaped like a semver") {

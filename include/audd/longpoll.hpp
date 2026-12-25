@@ -43,7 +43,7 @@ struct LongpollOptions {
 };
 
 // derive_longpoll_category computes the 9-char longpoll category for a token
-// + radio_id. Pure function — no network call.
+// + radio_id. Pure function, no network call.
 //
 // Formula (per docs.audd.io/streams.md): hex-MD5 of (hex-MD5 of api_token,
 // concatenated with the radio_id rendered as a decimal string), truncated to
@@ -100,7 +100,7 @@ public:
     LongpollPoll(LongpollPoll&&) noexcept;
     LongpollPoll& operator=(LongpollPoll&&) noexcept;
 
-    // Blocking pulls. Each returns std::optional<T> — nullopt when the
+    // Blocking pulls. Each returns std::optional<T>: nullopt when the
     // stream is closed (terminal error fired or poll was closed).
     std::optional<StreamCallbackMatch>        next_match();
     std::optional<StreamCallbackNotification> next_notification();

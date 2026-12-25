@@ -3,7 +3,10 @@
 
 #include "internal/http_client.hpp"
 
+#include <algorithm>
 #include <atomic>
+#include <cctype>
+#include <cstdio>
 #include <cstring>
 #include <iomanip>
 #include <memory>
@@ -14,6 +17,7 @@
 
 #include <audd/error.hpp>
 #include <audd/version.hpp>
+#include "internal/file.hpp"
 
 namespace audd::internal {
 
@@ -99,6 +103,38 @@ std::string build_query(CURL* curl, const std::map<std::string, std::string>& pa
     }
     return out;
 }
+
+#ifdef _WIN32
+// curl_mime_filedata() looks a name up in the system's code page, so on Windows
+// the file is opened and read here.
+std::size_t read_file(char* buffer, std::size_t size, std::size_t count, void* file) {
+    auto* fp = static_cast<std::FILE*>(file);
+    const std::size_t got = std::fread(buffer, 1, size * count, fp);
+    return got == 0 && std::ferror(fp) != 0 ? CURL_READFUNC_ABORT : got;
+}
+int seek_file(void* file, curl_off_t offset, int origin) {
+    return _fseeki64(static_cast<std::FILE*>(file), offset, origin) == 0 ? CURL_SEEKFUNC_OK
+                                                                         : CURL_SEEKFUNC_CANTSEEK;
+}
+void close_file(void* file) { std::fclose(static_cast<std::FILE*>(file)); }
+
+bool attach_file(curl_mimepart* part, const std::string& path) {
+    std::FILE* file = open_file(path);
+    if (!file) return false;
+    const bool seekable = _fseeki64(file, 0, SEEK_END) == 0;
+    const curl_off_t size = seekable ? static_cast<curl_off_t>(_ftelli64(file)) : -1;
+    if (seekable) _fseeki64(file, 0, SEEK_SET);
+    if (curl_mime_data_cb(part, size, read_file, seekable ? seek_file : nullptr, close_file, file) == CURLE_OK) {
+        return true;
+    }
+    std::fclose(file);
+    return false;
+}
+#else
+bool attach_file(curl_mimepart* part, const std::string& path) {
+    return curl_mime_filedata(part, path.c_str()) == CURLE_OK;
+}
+#endif
 
 // probe the easy handle after a failed curl_easy_perform and classify the
 // failure via failure_is_pre_upload (see http_client.hpp).
@@ -230,7 +266,7 @@ HttpResponse HttpClient::post_form(const std::string& url, FormFields fields) {
             curl_mime_type(filepart, fields.file->content_type.c_str());
         }
         if (fields.file->is_path()) {
-            if (curl_mime_filedata(filepart, fields.file->path.c_str()) != CURLE_OK) {
+            if (!attach_file(filepart, fields.file->path)) {
                 throw AudDConnectionError("failed to attach file: " + fields.file->path,
                                           /*failed_before_upload=*/true);
             }
