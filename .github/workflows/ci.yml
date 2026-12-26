@@ -53,8 +53,6 @@ jobs:
           consumer/consumer
 
   windows:
-    # A new platform: its result doesn't decide yet.
-    continue-on-error: true
     runs-on: windows-latest
     timeout-minutes: 45
     defaults:
