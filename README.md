@@ -9,25 +9,25 @@ The API itself is so simple that it can easily be used even without an SDK: [doc
 
 ## Hello, AudD
 
-Requires a C++17 compiler and libcurl (Ubuntu: `apt install libcurl4-openssl-dev`; macOS already has it). Add the SDK to your CMake project:
+Requires a C++17 compiler and libcurl (Ubuntu: `apt install libcurl4-openssl-dev`; Windows: `vcpkg install curl`; macOS already has it). Add the SDK to your CMake project:
 
 ```cmake
 # CMakeLists.txt
 include(FetchContent)
 FetchContent_Declare(audd
     GIT_REPOSITORY https://github.com/AudDMusic/audd-cpp.git
-    GIT_TAG        v1.5.18
+    GIT_TAG        v1.6.0
 )
 FetchContent_MakeAvailable(audd)
 target_link_libraries(your_app PRIVATE audd::audd)
 ```
 
-On Windows, Microsoft's compiler can't build version 1.5.18. Until the next version is out, write `GIT_TAG main`, run `vcpkg install curl`, and pass vcpkg's toolchain file to CMake: `-DCMAKE_TOOLCHAIN_FILE=C:/path/to/vcpkg/scripts/buildsystems/vcpkg.cmake`.
+On Windows, pass vcpkg's toolchain file to CMake, so that it finds libcurl: `-DCMAKE_TOOLCHAIN_FILE=C:/path/to/vcpkg/scripts/buildsystems/vcpkg.cmake`.
 
 To install it once for every project instead:
 
 ```sh
-git clone --branch v1.5.18 https://github.com/AudDMusic/audd-cpp.git
+git clone --branch v1.6.0 https://github.com/AudDMusic/audd-cpp.git
 cmake -S audd-cpp -B audd-cpp/build
 cmake --build audd-cpp/build
 sudo cmake --install audd-cpp/build
@@ -82,7 +82,7 @@ Each `EnterpriseMatch` carries the same core tags plus `score`, `isrc`, `upc`, a
 
 Every blocking method has an `_async` twin returning `std::future`: `recognize_async`, `recognize_enterprise_async`, `streams().add_async`, etc. Reach for the future-based form when you want non-blocking dispatch from a UI thread or want to fan out concurrent calls. Keep the `AudD` client alive until every future has completed — the async work borrows the client. The same applies to `streams().longpoll(...)`: keep the client alive until the poll is stopped.
 
-The library is single-target (`audd::audd`); link it and `#include <audd/audd.hpp>`.
+The library is single-target (`audd::audd`); link it and `#include <audd/audd.hpp>`. On Windows, it's a static library unless you set `AUDD_BUILD_SHARED` to `ON`.
 
 ## Authentication
 
@@ -133,7 +133,7 @@ for (const auto& [provider, url] : result->streaming_urls()) {
 }
 ```
 
-All texts are UTF-8, also the paths of files. On Windows, call `SetConsoleOutputCP(CP_UTF8)` before you print them to the console.
+All texts are UTF-8, also the paths of files. On Windows, call `SetConsoleOutputCP(CP_UTF8)` from `windows.h` before you print them to the console.
 
 If you need provider-specific metadata blocks, opt in per call. Request only what you need — each provider you ask for adds latency:
 
@@ -181,7 +181,7 @@ Typed parameters win on collision.
 
 ## Errors
 
-Every error from the API or the network derives from `audd::AudDError`. A mistake in the arguments themselves throws `std::invalid_argument`: a `recognize()` string that is neither an `http(s)://` URL nor an existing file, or an empty token passed to `set_api_token()`. Discriminate `AudDError` by category:
+Every error from the API or the network derives from `audd::AudDError`. A mistake in the arguments themselves throws `std::invalid_argument`: a `recognize()` string that is neither an `http(s)://` URL nor an existing file, a file that can't be opened, or an empty token passed to `set_api_token()`. Discriminate `AudDError` by category:
 
 ```cpp
 try {
