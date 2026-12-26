@@ -29,7 +29,7 @@ namespace {
 // supplied default only when it is not (non-numeric string, object/array where
 // a scalar was expected, etc.). Well-typed values take the fast path.
 //
-// Coercion policy (mirrors the wider SDK family's forward-compat model):
+// Coercion policy:
 //   string  <- number rendered without a trailing ".0" for integers; bool as
 //              "true"/"false"; object/array -> default.
 //   int     <- double truncated toward zero; full-string-validated numeric
@@ -559,7 +559,7 @@ StreamCallbackNotification parse_stream_callback_notification(
     int outer_time,
     const std::string& full_body) {
     StreamCallbackNotification n;
-    n.radio_id             = j_int(notification_obj, "radio_id");
+    n.radio_id             = j_int64(notification_obj, "radio_id");
     if (const nlohmann::json* v = find_value(notification_obj, "stream_running")) {
         if (auto b = coerce_bool(*v)) n.stream_running = *b;
     }

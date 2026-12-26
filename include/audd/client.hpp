@@ -37,8 +37,8 @@ struct AudDEvent {
 };
 
 // ClientConfig bundles the optional knobs accepted by AudD's constructor.
-// Defaults match audd-go: 3 attempts, 500ms backoff, 60s standard /
-// 1h enterprise timeouts, deprecation-warning logged via std::cerr.
+// Defaults: 3 attempts, 500ms backoff, 60s standard / 1h enterprise
+// timeouts, deprecation-warning logged via std::cerr.
 struct ClientConfig {
     std::chrono::milliseconds standard_timeout   {std::chrono::seconds(60)};
     std::chrono::milliseconds enterprise_timeout {std::chrono::hours(1)};

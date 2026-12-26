@@ -9,7 +9,7 @@ The API itself is so simple that it can easily be used even without an SDK: [doc
 
 ## Hello, AudD
 
-Requires a C++17 compiler and libcurl (Ubuntu: `apt install libcurl4-openssl-dev`; macOS: `brew install curl`). Add the SDK to your CMake project:
+Requires a C++17 compiler and libcurl (Ubuntu: `apt install libcurl4-openssl-dev`; macOS already has it). Add the SDK to your CMake project:
 
 ```cmake
 # CMakeLists.txt

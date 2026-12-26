@@ -55,7 +55,7 @@ inline const char* category_name(ErrorCategory c) noexcept {
 }
 
 // sentinel_for_code maps an AudD numeric code to its category. Used by both
-// the typed AudDApiError and the test suite. Mirrors audd-go's mapping.
+// the typed AudDApiError and the test suite.
 inline ErrorCategory sentinel_for_code(int code) noexcept {
     switch (code) {
         case 900: case 901: case 903:

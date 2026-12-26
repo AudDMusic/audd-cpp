@@ -11,9 +11,9 @@
 
 namespace audd::internal {
 
-// open_file opens a file for reading, or returns nullptr. On Windows, `path`
-// is UTF-8, or text in the system's code page if it isn't valid UTF-8 or if
-// there is no such file.
+// open_file opens a file for reading, or returns nullptr (for a folder, too).
+// On Windows, `path` is UTF-8, or text in the system's code page if it isn't
+// valid UTF-8 or if there is no such file.
 std::FILE* open_file(const std::string& path) noexcept;
 
 } // namespace audd::internal

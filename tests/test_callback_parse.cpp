@@ -6,6 +6,10 @@
 #include <string>
 #include <vector>
 
+#if !defined(_WIN32)
+#include <pthread.h>
+#endif
+
 #include <audd/callback.hpp>
 #include <audd/error.hpp>
 
@@ -195,6 +199,49 @@ TEST_CASE("a callback body that is nested too deeply throws AudDSerializationErr
     CHECK_THROWS_AS(audd::parse_callback(R"({"result": {"results": [{"title": "T"}], "x": )" +
                                          repeat("[", levels) + repeat("]", levels) + "}}"),
                     audd::AudDSerializationError);
+}
+
+#if !defined(_WIN32)
+TEST_CASE("a small stack is enough for every callback that is accepted") {
+    // Threads have a stack of 512 KB on macOS, and less on some servers.
+    const auto nested = [](int levels) {
+        return R"({"result": {"results": [{"title": "T"}], "x": )" + repeat("[", levels) +
+               repeat("]", levels) + "}}";
+    };
+    struct Parsed {
+        std::string body;
+        bool        accepted = false;
+    };
+    const auto accepted = [&nested](int levels) {
+        Parsed parsed{nested(levels)};
+        pthread_attr_t attr;
+        REQUIRE(pthread_attr_init(&attr) == 0);
+        REQUIRE(pthread_attr_setstacksize(&attr, 512 * 1024) == 0);
+        pthread_t thread;
+        REQUIRE(pthread_create(&thread, &attr, [](void* p) -> void* {
+                    auto* one = static_cast<Parsed*>(p);
+                    try {
+                        audd::parse_callback(one->body);
+                        one->accepted = true;
+                    } catch (const audd::AudDSerializationError&) {
+                    }
+                    return nullptr;
+                }, &parsed) == 0);
+        pthread_join(thread, nullptr);
+        pthread_attr_destroy(&attr);
+        return parsed.accepted;
+    };
+    CHECK(accepted(50));
+    CHECK_FALSE(accepted(150));
+    CHECK_FALSE(accepted(5000));
+}
+#endif
+
+TEST_CASE("the radio_id of a notification has as many digits as the one of a match") {
+    CHECK(match_of(R"({"result": {"radio_id": 5000000000, "results": [{"title": "T"}]}})").radio_id == 5000000000);
+    CHECK(notification_of(R"({"notification": {"radio_id": 5000000000, "notification_code": 650}})").radio_id == 5000000000);
+    CHECK(notification_of(R"({"notification": {"radio_id": "7", "notification_code": 650}})").radio_id == 7);
+    CHECK(notification_of(R"({"notification": {"radio_id": 1e300, "notification_code": 650}})").radio_id == 0);
 }
 
 TEST_CASE("handle_callback alias") {

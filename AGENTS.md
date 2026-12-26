@@ -15,7 +15,7 @@ This repository is the official C++ SDK for the AudD music recognition API: a C+
 
 ## Commands
 
-What CI runs (`.github/workflows/ci.yml`, Ubuntu, macOS and Windows). Dependencies: `sudo apt-get update && sudo apt-get install -y libcurl4-openssl-dev` on Ubuntu, `brew install curl` on macOS, `vcpkg install curl` on Windows (and vcpkg's toolchain file for CMake). Then:
+What CI runs (`.github/workflows/ci.yml`, Ubuntu, macOS and Windows). Dependencies: `sudo apt-get update && sudo apt-get install -y libcurl4-openssl-dev` on Ubuntu, nothing on macOS (it has libcurl), `vcpkg install curl` on Windows (and vcpkg's toolchain file for CMake). Then:
 
 ```sh
 mkdir -p build

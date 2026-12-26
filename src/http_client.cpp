@@ -138,7 +138,7 @@ bool attach_file(curl_mimepart* part, const std::string& path) {
 
 // probe the easy handle after a failed curl_easy_perform and classify the
 // failure via failure_is_pre_upload (see http_client.hpp).
-bool perform_failed_before_upload(CURL* curl, CURLcode rc) noexcept {
+bool perform_failed_before_upload(CURL* curl) noexcept {
     long long uploaded = 0;
 #if LIBCURL_VERSION_NUM >= 0x073700 // 7.55.0: CURLINFO_SIZE_UPLOAD_T
     curl_off_t uploaded_t = 0;
@@ -153,37 +153,13 @@ bool perform_failed_before_upload(CURL* curl, CURLcode rc) noexcept {
 #endif
     long status = 0;
     curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &status);
-    return failure_is_pre_upload(static_cast<int>(rc), uploaded,
-                                 static_cast<int>(status));
+    return failure_is_pre_upload(uploaded, static_cast<int>(status));
 }
 
 } // anonymous
 
-bool failure_is_pre_upload(int curl_code,
-                           long long uploaded_body_bytes,
-                           int http_status) noexcept {
-    switch (static_cast<CURLcode>(curl_code)) {
-        // These can only occur before the transfer starts — the request body
-        // was never sent, so a retry cannot double-submit metered work.
-        case CURLE_UNSUPPORTED_PROTOCOL:
-        case CURLE_URL_MALFORMAT:
-        case CURLE_COULDNT_RESOLVE_PROXY:
-        case CURLE_COULDNT_RESOLVE_HOST:
-        case CURLE_COULDNT_CONNECT:
-        case CURLE_SSL_CONNECT_ERROR:
-        case CURLE_PEER_FAILED_VERIFICATION:
-        case CURLE_SSL_CIPHER:
-        case CURLE_SSL_CACERT_BADFILE:
-        case CURLE_INTERFACE_FAILED:
-            return true;
-        default:
-            // Ambiguous codes — CURLE_OPERATION_TIMEDOUT in particular can
-            // fire either while connecting or while waiting for the response
-            // after a completed upload. Only classify as pre-upload when the
-            // probes prove nothing was sent: zero request-body bytes handed
-            // to the transport and no HTTP status line received.
-            return uploaded_body_bytes == 0 && http_status == 0;
-    }
+bool failure_is_pre_upload(long long uploaded_body_bytes, int http_status) noexcept {
+    return uploaded_body_bytes == 0 && http_status == 0;
 }
 
 void global_init() {
@@ -287,7 +263,7 @@ HttpResponse HttpClient::post_form(const std::string& url, FormFields fields) {
     CURLcode rc = curl_easy_perform(curl.get());
     if (rc != CURLE_OK) {
         throw AudDConnectionError(curl_easy_strerror(rc),
-                                  perform_failed_before_upload(curl.get(), rc));
+                                  perform_failed_before_upload(curl.get()));
     }
 
     long status = 0;
@@ -357,7 +333,7 @@ HttpResponse HttpClient::get(const std::string& url,
     CURLcode rc = curl_easy_perform(curl.get());
     if (rc != CURLE_OK) {
         throw AudDConnectionError(curl_easy_strerror(rc),
-                                  perform_failed_before_upload(curl.get(), rc));
+                                  perform_failed_before_upload(curl.get()));
     }
     long status = 0;
     curl_easy_getinfo(curl.get(), CURLINFO_RESPONSE_CODE, &status);

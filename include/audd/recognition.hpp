@@ -14,10 +14,9 @@
 
 namespace audd {
 
-// Forward-compat: every typed model carries an `extras` map (unknown JSON
-// keys, kept as nlohmann::json) plus a `raw_response` string with the
-// original JSON. New AudD response keys round-trip through these without an
-// SDK release.
+// Every typed model carries an `extras` map (the fields outside the typed
+// surface, kept as nlohmann::json) plus a `raw_response` string with the
+// original JSON.
 
 // AppleMusicMetadata is the Apple Music metadata block on a recognition.
 // All fields are best-effort optional: the AudD payload is rich and

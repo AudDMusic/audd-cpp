@@ -14,8 +14,9 @@ namespace audd {
 namespace {
 
 // Copying a parsed value recurses, so without a limit a small body with very
-// deep nesting would exhaust the stack.
-constexpr int kMaxNesting = 1000;
+// deep nesting would exhaust the stack, which can be as small as 512 KB in a
+// thread. Real callbacks stay far below this limit.
+constexpr int kMaxNesting = 100;
 
 bool check_nesting(int depth, nlohmann::json::parse_event_t, nlohmann::json&) {
     if (depth > kMaxNesting) throw std::length_error("nested too deeply");

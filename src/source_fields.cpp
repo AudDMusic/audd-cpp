@@ -24,6 +24,12 @@ SourceReopener url_fields(std::string url) {
     };
 }
 
+bool can_be_opened(const std::string& path) {
+    std::FILE* file = open_file(path);
+    if (file != nullptr) std::fclose(file);
+    return file != nullptr;
+}
+
 SourceReopener path_fields(std::string path) {
     return [path = std::move(path)] {
         FileField file;
@@ -44,10 +50,7 @@ SourceReopener prepare_source(const Source& source) {
         using T = std::decay_t<decltype(v)>;
         if constexpr (std::is_same_v<T, std::string>) {
             if (v.rfind("http://", 0) == 0 || v.rfind("https://", 0) == 0) return url_fields(v);
-            if (std::FILE* file = open_file(v)) {
-                std::fclose(file);
-                return path_fields(v);
-            }
+            if (can_be_opened(v)) return path_fields(v);
             throw std::invalid_argument(
                 "audd: \"" + v +
                 "\" is not an HTTP URL (must start with http:// or https://) "
@@ -57,6 +60,9 @@ SourceReopener prepare_source(const Source& source) {
         } else if constexpr (std::is_same_v<T, SourceUrl>) {
             return url_fields(v.url);
         } else if constexpr (std::is_same_v<T, SourceFilePath>) {
+            if (!can_be_opened(v.path)) {
+                throw std::invalid_argument("audd: the file \"" + v.path + "\" can't be opened");
+            }
             return path_fields(v.path);
         } else {
             return [copy = v] {

@@ -63,31 +63,37 @@ TEST_CASE("get_connect_error_no_crash") {
                     audd::AudDConnectionError);
 }
 
-TEST_CASE("failure_is_pre_upload: classification of CURLE codes") {
-    // Codes that can only occur before the transfer starts are pre-upload
-    // regardless of the probes.
-    CHECK(failure_is_pre_upload(CURLE_COULDNT_RESOLVE_HOST, 0, 0));
-    CHECK(failure_is_pre_upload(CURLE_COULDNT_RESOLVE_PROXY, 0, 0));
-    CHECK(failure_is_pre_upload(CURLE_COULDNT_CONNECT, 0, 0));
-    CHECK(failure_is_pre_upload(CURLE_SSL_CONNECT_ERROR, 0, 0));
-    CHECK(failure_is_pre_upload(CURLE_PEER_FAILED_VERIFICATION, 0, 0));
-    CHECK(failure_is_pre_upload(CURLE_URL_MALFORMAT, 0, 0));
+TEST_CASE("failure_is_pre_upload: nothing was sent, and nothing came back") {
+    CHECK(failure_is_pre_upload(0, 0));
+    // The server may already have done (and billed) the metered work.
+    CHECK_FALSE(failure_is_pre_upload(1, 0));
+    CHECK_FALSE(failure_is_pre_upload(48213, 0));
+    CHECK_FALSE(failure_is_pre_upload(48213, 200));
+    // A status line arrived, so a server has the request. After a redirect,
+    // the count of the body bytes starts again.
+    CHECK_FALSE(failure_is_pre_upload(0, 200));
+    CHECK_FALSE(failure_is_pre_upload(0, 307));
+}
 
-    // A timeout is ambiguous: pre-upload only when the probes prove no body
-    // byte was sent and no status line came back.
-    CHECK(failure_is_pre_upload(CURLE_OPERATION_TIMEDOUT, 0, 0));
-    // Timed out AFTER the body was uploaded — the server may already have
-    // done (and billed) the metered work. Must NOT classify as pre-upload.
-    CHECK_FALSE(failure_is_pre_upload(CURLE_OPERATION_TIMEDOUT, 48213, 0));
-    // A status line arrived, so the request reached the server's app layer.
-    CHECK_FALSE(failure_is_pre_upload(CURLE_OPERATION_TIMEDOUT, 48213, 200));
-
-    // Other ambiguous codes follow the same probe rule.
-    CHECK(failure_is_pre_upload(CURLE_SEND_ERROR, 0, 0));
-    CHECK_FALSE(failure_is_pre_upload(CURLE_SEND_ERROR, 512, 0));
-    CHECK_FALSE(failure_is_pre_upload(CURLE_RECV_ERROR, 48213, 0));
-    CHECK_FALSE(failure_is_pre_upload(CURLE_PARTIAL_FILE, 48213, 200));
-    CHECK_FALSE(failure_is_pre_upload(CURLE_GOT_NOTHING, 48213, 0));
+TEST_CASE("a file isn't sent again when a redirect leads nowhere") {
+    std::atomic<int> uploads{0};
+    LocalServer server;
+    server.srv.Post("/", [&uploads](const httplib::Request&, httplib::Response& res) {
+        ++uploads;
+        res.set_redirect("http://127.0.0.1:9/", 307);
+    });
+    server.start();
+    REQUIRE(server.port != 0);
+    HttpClient client("", std::chrono::milliseconds(5000));
+    FormFields fields;
+    fields.file = FileField{};
+    fields.file->name = "clip.mp3";
+    fields.file->bytes.assign(1000, 'x');
+    CHECK_THROWS_AS(retry_on_connection_error(3, std::chrono::milliseconds(1),
+                                              [&] { return client.post_form(server.base() + "/", fields); },
+                                              RetryGate::PreUploadOnly),
+                    audd::AudDConnectionError);
+    CHECK(uploads == 1);
 }
 
 TEST_CASE("connect_refused_is_pre_upload_and_retried") {

@@ -22,10 +22,6 @@ jobs:
         if: matrix.os == 'ubuntu-latest'
         run: sudo apt-get update && sudo apt-get install -y libcurl4-openssl-dev
 
-      - name: Install libcurl (macOS)
-        if: matrix.os == 'macos-latest'
-        run: brew install curl
-
       - name: Configure
         run: |
           mkdir -p build

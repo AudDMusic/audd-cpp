@@ -58,7 +58,7 @@ struct StreamCallbackMatch {
 // StreamCallbackNotification is the lifecycle-event variant of a stream
 // callback (e.g. "stream stopped", "can't connect").
 struct StreamCallbackNotification {
-    int                 radio_id = 0;
+    std::int64_t        radio_id = 0;
     std::optional<bool> stream_running;
     int                 notification_code = 0;
     std::string         notification_message;

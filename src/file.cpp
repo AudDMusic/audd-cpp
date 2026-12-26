@@ -8,6 +8,8 @@
 #define WIN32_LEAN_AND_MEAN
 #endif
 #include <windows.h>
+#else
+#include <sys/stat.h>
 #endif
 
 namespace audd::internal {
@@ -26,8 +28,16 @@ std::FILE* open_file(const std::string& path) noexcept {
     } catch (...) { // no memory for the name
         return nullptr;
     }
-#endif
     return std::fopen(path.c_str(), "rb");
+#else
+    std::FILE* file = std::fopen(path.c_str(), "rb");
+    struct stat info {};
+    if (file != nullptr && fstat(fileno(file), &info) == 0 && S_ISDIR(info.st_mode)) {
+        std::fclose(file); // a folder can be opened here, but not read
+        return nullptr;
+    }
+    return file;
+#endif
 }
 
 } // namespace audd::internal

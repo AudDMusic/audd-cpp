@@ -18,7 +18,7 @@ namespace audd::internal {
 using SourceReopener = std::function<FormFields()>;
 
 // Throws std::invalid_argument for a std::string that is neither an HTTP(S)
-// URL nor an existing file.
+// URL nor an existing file, and for a SourceFilePath that can't be opened.
 SourceReopener prepare_source(const Source& source);
 
 } // namespace audd::internal

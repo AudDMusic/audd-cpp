@@ -122,6 +122,16 @@ TEST_CASE("a std::filesystem::path can be passed as it is") {
     CHECK_THROWS_AS(client.recognize_enterprise(from_utf8("no " + kName)), std::invalid_argument);
     CHECK_THROWS_AS(client.custom_catalog().add(1, fs::path("no such file.mp3")), std::invalid_argument);
     CHECK_THROWS_AS(client.recognize("no such file.mp3"), std::invalid_argument);
+    CHECK_THROWS_AS(client.recognize(audd::SourceFilePath{"no such file.mp3"}), std::invalid_argument);
+}
+
+TEST_CASE("a folder is refused before anything is sent") {
+    const TempFile file("abc");
+    audd::AudD client("a-made-up-token");
+    CHECK_THROWS_AS(client.recognize(file.folder), std::invalid_argument);
+    CHECK_THROWS_AS(client.recognize(audd::utf8_path(file.folder)), std::invalid_argument);
+    CHECK_THROWS_AS(client.recognize(audd::SourceFilePath{audd::utf8_path(file.folder)}), std::invalid_argument);
+    CHECK_THROWS_AS(client.recognize_enterprise(file.folder), std::invalid_argument);
 }
 
 TEST_CASE("a name that isn't UTF-8 is used as it is") {
