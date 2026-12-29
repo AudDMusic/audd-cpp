@@ -20,9 +20,9 @@ enum class ErrorCategory {
     Quota,               // 902: quota exceeded
     Subscription,        // 904 / 905: endpoint not enabled on token
     CustomCatalogAccess, // overlay over Subscription for custom-catalog calls
-    InvalidRequest,      // 50 / 51 / 600 / 601 / 602 / 700 / 701 / 702 / 906
+    InvalidRequest,      // 50 / 51 / 600 / 601 / 602 / 612 / 700 / 701 / 702 / 906
     InvalidAudio,        // 300 / 400 / 500
-    RateLimit,           // 611
+    RateLimit,           // 611 / 613
     StreamLimit,         // 610
     NotReleased,         // 907
     Blocked,             // 19 / 31337
@@ -64,13 +64,13 @@ inline ErrorCategory sentinel_for_code(int code) noexcept {
             return ErrorCategory::Quota;
         case 904: case 905:
             return ErrorCategory::Subscription;
-        case 50: case 51: case 600: case 601: case 602:
+        case 50: case 51: case 600: case 601: case 602: case 612:
         case 700: case 701: case 702: case 906:
             return ErrorCategory::InvalidRequest;
         case 300: case 400: case 500:
             return ErrorCategory::InvalidAudio;
         case 610: return ErrorCategory::StreamLimit;
-        case 611: return ErrorCategory::RateLimit;
+        case 611: case 613: return ErrorCategory::RateLimit;
         case 907: return ErrorCategory::NotReleased;
         case 19:  case 31337:
             return ErrorCategory::Blocked;

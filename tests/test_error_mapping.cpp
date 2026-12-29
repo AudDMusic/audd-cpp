@@ -24,6 +24,7 @@ TEST_CASE("sentinel_for_code maps known codes") {
     CHECK(sentinel_for_code(600) == ErrorCategory::InvalidRequest);
     CHECK(sentinel_for_code(601) == ErrorCategory::InvalidRequest);
     CHECK(sentinel_for_code(602) == ErrorCategory::InvalidRequest);
+    CHECK(sentinel_for_code(612) == ErrorCategory::InvalidRequest);
     CHECK(sentinel_for_code(700) == ErrorCategory::InvalidRequest);
     CHECK(sentinel_for_code(701) == ErrorCategory::InvalidRequest);
     CHECK(sentinel_for_code(702) == ErrorCategory::InvalidRequest);
@@ -35,6 +36,7 @@ TEST_CASE("sentinel_for_code maps known codes") {
     // RateLimit / StreamLimit
     CHECK(sentinel_for_code(610) == ErrorCategory::StreamLimit);
     CHECK(sentinel_for_code(611) == ErrorCategory::RateLimit);
+    CHECK(sentinel_for_code(613) == ErrorCategory::RateLimit);
     // NotReleased
     CHECK(sentinel_for_code(907) == ErrorCategory::NotReleased);
     // Blocked

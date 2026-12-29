@@ -1,0 +1,44 @@
+{
+  "status": "success",
+  "result": {
+    "rows": [
+      {
+        "radio_id": 7,
+        "date": "2026-12-20",
+        "artist": "Alan Walker, A$AP Rocky",
+        "title": "Live Fast (PUBGM)",
+        "album": "Live Fast (PUBGM)",
+        "label": "MER Recordings",
+        "isrc": "",
+        "upc": "",
+        "plays": 14,
+        "play_length": 1554
+      },
+      {
+        "radio_id": 7,
+        "date": "2026-12-20",
+        "artist": "",
+        "title": "",
+        "album": "",
+        "label": "",
+        "isrc": "",
+        "upc": "",
+        "audio_id": 146,
+        "plays": 2,
+        "play_length": 374
+      },
+      {
+        "radio_id": 8,
+        "date": "2026-12-20",
+        "artist": "Alan Walker, A$AP Rocky",
+        "title": "Live Fast (PUBGM)",
+        "album": "Live Fast (PUBGM)",
+        "label": "MER Recordings",
+        "isrc": "NOG841903010",
+        "upc": "886447859193",
+        "plays": 3,
+        "play_length": 0
+      }
+    ]
+  }
+}

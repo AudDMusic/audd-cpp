@@ -38,7 +38,9 @@ struct AudDEvent {
 
 // ClientConfig bundles the optional knobs accepted by AudD's constructor.
 // Defaults: 3 attempts, 500ms backoff, 60s standard / 1h enterprise
-// timeouts, deprecation-warning logged via std::cerr.
+// timeouts, deprecation-warning logged via std::cerr. A request for stored
+// plays always has at least 90s, and one for an airplay report 150s, because
+// the API can take that long.
 struct ClientConfig {
     std::chrono::milliseconds standard_timeout   {std::chrono::seconds(60)};
     std::chrono::milliseconds enterprise_timeout {std::chrono::hours(1)};

@@ -524,28 +524,42 @@ StreamCallbackSong parse_stream_callback_song(const nlohmann::json& j) {
     return s;
 }
 
+namespace {
+
+// objects_in returns the objects of the array at `key`, without the entries
+// that aren't objects.
+std::vector<const nlohmann::json*> objects_in(const nlohmann::json& j, const std::string& key) {
+    std::vector<const nlohmann::json*> out;
+    const nlohmann::json* v = find_value(j, key);
+    if (!v || !v->is_array()) return out;
+    for (const auto& entry : *v) {
+        if (entry.is_object()) out.push_back(&entry);
+    }
+    return out;
+}
+
+// read_match reads what a callback's `result` and a stored play have in common.
+// Returns false if there's no song in it.
+bool read_match(const nlohmann::json& j, StreamCallbackMatch& m) {
+    m.radio_id    = j_int64(j, "radio_id");
+    m.timestamp   = j_str(j, "timestamp");
+    m.play_length = j_int(j, "play_length");
+    const auto songs = objects_in(j, "results");
+    if (songs.empty()) return false;
+    m.song = parse_stream_callback_song(*songs.front());
+    for (std::size_t i = 1; i < songs.size(); ++i) {
+        m.alternatives.push_back(parse_stream_callback_song(*songs[i]));
+    }
+    return true;
+}
+
+} // anonymous
+
 StreamCallbackMatch parse_stream_callback_match(const nlohmann::json& result_obj,
                                                 const std::string& full_body) {
     StreamCallbackMatch m;
-    m.radio_id    = j_int64(result_obj, "radio_id");
-    m.timestamp   = j_str(result_obj, "timestamp");
-    m.play_length = j_int(result_obj, "play_length");
-
-    std::vector<StreamCallbackSong> songs;
-    if (result_obj.is_object()) {
-        auto it = result_obj.find("results");
-        if (it != result_obj.end() && it->is_array()) {
-            for (const auto& s : *it) {
-                if (s.is_object()) songs.push_back(parse_stream_callback_song(s));
-            }
-        }
-    }
-    if (songs.empty()) {
+    if (!read_match(result_obj, m)) {
         throw AudDSerializationError("callback result.results is empty", full_body);
-    }
-    m.song = std::move(songs.front());
-    if (songs.size() > 1) {
-        m.alternatives.assign(songs.begin() + 1, songs.end());
     }
     m.extras = extract_extras(result_obj, {
         "radio_id", "timestamp", "play_length", "results",
@@ -571,6 +585,54 @@ StreamCallbackNotification parse_stream_callback_notification(
     });
     n.raw_response = full_body;
     return n;
+}
+
+StreamPlaysPage parse_stream_plays_body(const nlohmann::json& body) {
+    StreamPlaysPage page;
+    const nlohmann::json* result = find_value(body, "result");
+    if (!result) return page;
+    for (const auto* j : objects_in(*result, "plays")) {
+        StreamPlay p;
+        read_match(*j, p); // a play without a song is a play, too
+        p.play_id    = j_str(*j, "play_id");
+        p.start_time = j_int64(*j, "start_time");
+        p.extras = extract_extras(*j, {
+            "play_id", "start_time", "radio_id", "timestamp", "play_length", "results",
+        });
+        p.raw_response = j->dump();
+        page.plays.push_back(std::move(p));
+    }
+    page.next_cursor = j_str(*result, "next_cursor");
+    page.extras = extract_extras(*result, {"plays", "next_cursor"});
+    page.raw_response = result->dump();
+    return page;
+}
+
+std::vector<StreamReportRow> parse_stream_report_body(const nlohmann::json& body) {
+    std::vector<StreamReportRow> rows;
+    const nlohmann::json* result = find_value(body, "result");
+    if (!result) return rows;
+    for (const auto* j : objects_in(*result, "rows")) {
+        StreamReportRow r;
+        r.radio_id    = j_int64(*j, "radio_id");
+        r.date        = j_str(*j, "date");
+        r.artist      = j_str(*j, "artist");
+        r.title       = j_str(*j, "title");
+        r.album       = j_str(*j, "album");
+        r.label       = j_str(*j, "label");
+        r.isrc        = j_str(*j, "isrc");
+        r.upc         = j_str(*j, "upc");
+        if (const nlohmann::json* v = find_value(*j, "audio_id")) r.audio_id = fit_int(coerce_id(*v));
+        r.plays       = j_int(*j, "plays");
+        r.play_length = j_int64(*j, "play_length");
+        r.extras = extract_extras(*j, {
+            "radio_id", "date", "artist", "title", "album", "label", "isrc", "upc",
+            "audio_id", "plays", "play_length",
+        });
+        r.raw_response = j->dump();
+        rows.push_back(std::move(r));
+    }
+    return rows;
 }
 
 std::string branded_message(const nlohmann::json& result) {

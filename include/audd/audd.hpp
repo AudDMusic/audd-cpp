@@ -24,6 +24,7 @@
 #include <audd/custom_catalog.hpp>
 #include <audd/error.hpp>
 #include <audd/longpoll.hpp>
+#include <audd/plays.hpp>
 #include <audd/recognition.hpp>
 #include <audd/source.hpp>
 #include <audd/streams.hpp>

@@ -42,6 +42,7 @@ set(AUDD_VENDOR_INCLUDE "${CMAKE_CURRENT_SOURCE_DIR}/vendor")
 set(AUDD_SOURCES
     src/client.cpp
     src/streams.cpp
+    src/plays.cpp
     src/custom_catalog.cpp
     src/advanced.cpp
     src/callback.cpp
@@ -58,6 +59,7 @@ set(AUDD_PUBLIC_HEADERS
     include/audd/client.hpp
     include/audd/recognition.hpp
     include/audd/streams.hpp
+    include/audd/plays.hpp
     include/audd/custom_catalog.hpp
     include/audd/advanced.hpp
     include/audd/callback.hpp

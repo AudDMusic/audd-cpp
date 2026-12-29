@@ -1,0 +1,62 @@
+{
+  "status": "success",
+  "result": {
+    "plays": [
+      {
+        "play_id": "pl_47960ecf3bd0259a",
+        "start_time": 1797762703,
+        "radio_id": 7,
+        "timestamp": "2026-12-20 10:31:43",
+        "play_length": 111,
+        "results": [
+          {
+            "score": 100,
+            "artist": "Alan Walker, A$AP Rocky",
+            "title": "Live Fast (PUBGM)",
+            "album": "Live Fast (PUBGM)",
+            "release_date": "2019-07-25",
+            "label": "MER Recordings",
+            "timecode": "00:42",
+            "song_link": "https://lis.tn/LiveFastPUBGM"
+          }
+        ]
+      },
+      {
+        "play_id": "pl_1c05a7e2f4b8d913",
+        "start_time": 1797762962,
+        "radio_id": 8,
+        "timestamp": "2026-12-20 10:36:02",
+        "play_length": null,
+        "results": [
+          {
+            "score": 87,
+            "artist": "Alan Walker, A$AP Rocky",
+            "title": "Live Fast (PUBGM)",
+            "album": "Live Fast (PUBGM)",
+            "release_date": "2019-07-25",
+            "label": "MER Recordings",
+            "timecode": "00:09",
+            "song_link": "https://lis.tn/LiveFastPUBGM",
+            "isrc": "NOG841903010",
+            "upc": "886447859193"
+          }
+        ]
+      },
+      {
+        "play_id": "pl_5e21bb07c96f3a48",
+        "start_time": 1797763215,
+        "radio_id": 7,
+        "timestamp": "2026-12-20 10:40:15",
+        "play_length": 187,
+        "results": [
+          {
+            "score": 100,
+            "timecode": "00:31",
+            "audio_id": 146
+          }
+        ]
+      }
+    ],
+    "next_cursor": "eyJ2IjoxLCJmIjoxNzk3NzI0ODAwLCJ0IjoxNzk3ODExMjAwLCJvIjoiYXNjIiwiciI6IjcsOCIsInMiOjE3OTc3NjMyMTUsInAiOjY3ODI5MDgxNTU5MTUzNTI2NDh9"
+  }
+}

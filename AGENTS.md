@@ -6,7 +6,7 @@ This repository is the official C++ SDK for the AudD music recognition API: a C+
 
 - `include/audd/audd.hpp`: the umbrella header
 - `include/audd/client.hpp`: `audd::AudD` and `AudDEvent`; `recognition.hpp`: result types and options (`EnterpriseOptions`, ...); `error.hpp`: `AudDError` and `ErrorCategory`
-- `include/audd/source.hpp`, `streams.hpp`, `longpoll.hpp`, `callback.hpp`, `custom_catalog.hpp`, `advanced.hpp`, `version.hpp` (`AUDD_CPP_VERSION`)
+- `include/audd/source.hpp`, `streams.hpp`, `plays.hpp` (stored plays and airplay reports), `longpoll.hpp`, `callback.hpp`, `custom_catalog.hpp`, `advanced.hpp`, `version.hpp` (`AUDD_CPP_VERSION`)
 - `src/*.cpp`: the implementation; `src/internal/`: HTTP client, JSON parsing (`json_parse.hpp`), retry policy, longpoll internals
 - `vendor/`: nlohmann/json, plus doctest and cpp-httplib for the tests
 - `tests/`: doctest suite; HTTP tests run against a local cpp-httplib server, data in `tests/fixtures/`; `tests/consumer/` is a project that uses the SDK as the README describes it

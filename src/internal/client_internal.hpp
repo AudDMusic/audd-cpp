@@ -28,6 +28,14 @@ struct AudD::Internal {
     mutable std::mutex                          token_mutex;
     std::string                                 api_token;
 
+    // For stored plays and airplay reports: where to ask, how long to wait for
+    // an answer (the API gives up after 1 minute for plays, and after 2 for a
+    // report), and the clock. The tests set their own.
+    std::string                                             api_base = "https://api.audd.io";
+    std::chrono::milliseconds                               plays_timeout{std::chrono::seconds(90)};
+    std::chrono::milliseconds                               report_timeout{std::chrono::seconds(150)};
+    std::function<std::chrono::system_clock::time_point()>  now = std::chrono::system_clock::now;
+
     // POSTs default to RetryGate::PreUploadOnly: a POST is assumed to be
     // metered or mutating unless the call site says otherwise, so a failure
     // after the body may have reached the server is never retried.

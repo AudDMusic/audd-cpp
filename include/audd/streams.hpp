@@ -4,6 +4,7 @@
 #ifndef AUDD_STREAMS_HPP
 #define AUDD_STREAMS_HPP
 
+#include <chrono>
 #include <future>
 #include <map>
 #include <optional>
@@ -11,6 +12,7 @@
 #include <vector>
 
 #include <audd/longpoll.hpp>
+#include <audd/plays.hpp>
 #include <audd/recognition.hpp>
 
 namespace audd {
@@ -77,6 +79,55 @@ public:
     // list returns all configured streams.
     std::vector<Stream> list();
     std::future<std::vector<Stream>> list_async();
+
+    // plays goes through all the plays of your streams in a time range, one
+    // after another. AudD stores the plays of all streams for 13 months, if the
+    // account has a callback URL (the first ones are from December 19, 2026).
+    //
+    //     audd::StreamPlaysOptions opts;
+    //     opts.radio_ids = {7};
+    //     opts.from_time = start;
+    //     opts.to_time   = end;
+    //     for (const auto& play : client.streams().plays(opts)) {
+    //         std::cout << play.timestamp << " " << play.song.title << "\n";
+    //     }
+    //
+    // Nothing is sent before the loop begins; StreamPlays describes the rest.
+    // Without options, you get the last 24 hours of all your streams. Throws
+    // std::invalid_argument if radio_ids is empty, or if the range is longer
+    // than 100 years.
+    StreamPlays plays(const StreamPlaysOptions& opts = {});
+
+    // plays_page returns one page of the plays, for example for a web page with
+    // a "Next" button. plays() gets all the pages.
+    StreamPlaysPage plays_page(const StreamPlaysPageOptions& opts = {});
+    std::future<StreamPlaysPage> plays_page_async(StreamPlaysPageOptions opts = {});
+
+    // report counts how often each song was played on your streams: the plays
+    // that started at from_time or later, and before to_time. The range can be
+    // at most 92 days long.
+    std::vector<StreamReportRow> report(std::chrono::system_clock::time_point from_time,
+                                        std::chrono::system_clock::time_point to_time,
+                                        const StreamReportOptions& opts = {});
+    std::future<std::vector<StreamReportRow>>
+    report_async(std::chrono::system_clock::time_point from_time,
+                 std::chrono::system_clock::time_point to_time,
+                 StreamReportOptions opts = {});
+
+    // report_file gets the rows of report() as a CSV or Excel file: `format` is
+    // "csv" or "xlsx".
+    //
+    //     auto file = client.streams().report_file(start, end, "xlsx");
+    //     std::ofstream(file.filename, std::ios::binary) << file.content;
+    StreamReportFile report_file(std::chrono::system_clock::time_point from_time,
+                                 std::chrono::system_clock::time_point to_time,
+                                 const std::string& format,
+                                 const StreamReportOptions& opts = {});
+    std::future<StreamReportFile>
+    report_file_async(std::chrono::system_clock::time_point from_time,
+                      std::chrono::system_clock::time_point to_time,
+                      std::string format,
+                      StreamReportOptions opts = {});
 
     // derive_longpoll_category computes the 9-char longpoll category locally
     // for the parent client's token + radio_id. No network call.

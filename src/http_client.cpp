@@ -3,7 +3,6 @@
 
 #include "internal/http_client.hpp"
 
-#include <algorithm>
 #include <atomic>
 #include <cctype>
 #include <cstdio>
@@ -61,25 +60,24 @@ std::size_t write_to_string(char* ptr, std::size_t size, std::size_t nmemb, void
     return size * nmemb;
 }
 
-// curl header callback — captures X-Request-Id (case-insensitive).
-std::size_t capture_request_id(char* buffer, std::size_t size, std::size_t nitems, void* userp) {
-    auto* out = static_cast<std::string*>(userp);
+// curl header callback — captures the headers that HttpResponse has a field for
+// (case-insensitive).
+std::size_t capture_headers(char* buffer, std::size_t size, std::size_t nitems, void* userp) {
+    auto* resp = static_cast<HttpResponse*>(userp);
     const std::size_t total = size * nitems;
-    constexpr const char* kHeader = "x-request-id:";
-    constexpr std::size_t kHeaderLen = 13;
-    if (total > kHeaderLen) {
-        std::string lower(buffer, std::min(total, kHeaderLen));
-        for (auto& c : lower) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-        if (lower.compare(0, kHeaderLen, kHeader) == 0) {
-            std::string val(buffer + kHeaderLen, total - kHeaderLen);
-            // trim leading whitespace, trailing CRLF
-            std::size_t b = val.find_first_not_of(" \t");
-            std::size_t e = val.find_last_not_of(" \t\r\n");
-            if (b != std::string::npos && e != std::string::npos && e >= b) {
-                *out = val.substr(b, e - b + 1);
-            }
-        }
-    }
+    const std::string line(buffer, total);
+    const std::size_t colon = line.find(':');
+    std::string name = line.substr(0, colon);
+    for (auto& c : name) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    std::string* out = name == "x-request-id"        ? &resp->request_id
+                     : name == "content-type"        ? &resp->content_type
+                     : name == "content-disposition" ? &resp->content_disposition
+                                                     : nullptr;
+    if (!out) return total;
+    // trim leading whitespace, trailing CRLF
+    std::size_t b = line.find_first_not_of(" \t", colon + 1);
+    std::size_t e = line.find_last_not_of(" \t\r\n");
+    if (b != std::string::npos && e >= b) *out = line.substr(b, e - b + 1);
     return total;
 }
 
@@ -193,7 +191,8 @@ std::string HttpClient::api_token() const {
     return api_token_;
 }
 
-HttpResponse HttpClient::post_form(const std::string& url, FormFields fields) {
+HttpResponse HttpClient::post_form(const std::string& url, FormFields fields,
+                                   std::chrono::milliseconds timeout) {
     // Inject api_token if not already present.
     {
         std::lock_guard<std::mutex> lk(token_mutex_);
@@ -207,7 +206,6 @@ HttpResponse HttpClient::post_form(const std::string& url, FormFields fields) {
 
     HttpResponse resp;
     std::string body;
-    std::string request_id;
     CurlMimePtr mime;
     std::string urlencoded;
     CurlSlistPtr headers;
@@ -219,10 +217,10 @@ HttpResponse HttpClient::post_form(const std::string& url, FormFields fields) {
     curl_easy_setopt(curl.get(), CURLOPT_NOSIGNAL, 1L);
     curl_easy_setopt(curl.get(), CURLOPT_WRITEFUNCTION, write_to_string);
     curl_easy_setopt(curl.get(), CURLOPT_WRITEDATA, &body);
-    curl_easy_setopt(curl.get(), CURLOPT_HEADERFUNCTION, capture_request_id);
-    curl_easy_setopt(curl.get(), CURLOPT_HEADERDATA, &request_id);
+    curl_easy_setopt(curl.get(), CURLOPT_HEADERFUNCTION, capture_headers);
+    curl_easy_setopt(curl.get(), CURLOPT_HEADERDATA, &resp);
 
-    long timeout_ms = static_cast<long>(timeout_.count());
+    long timeout_ms = static_cast<long>((timeout.count() > 0 ? timeout : timeout_).count());
     if (timeout_ms <= 0) timeout_ms = kDefaultTimeoutMs;
     curl_easy_setopt(curl.get(), CURLOPT_TIMEOUT_MS, timeout_ms);
     curl_easy_setopt(curl.get(), CURLOPT_CONNECTTIMEOUT_MS, 30L * 1000L);
@@ -270,7 +268,6 @@ HttpResponse HttpClient::post_form(const std::string& url, FormFields fields) {
     curl_easy_getinfo(curl.get(), CURLINFO_RESPONSE_CODE, &status);
     resp.http_status = static_cast<int>(status);
     resp.raw_body = std::move(body);
-    resp.request_id = std::move(request_id);
     try {
         resp.json_body = nlohmann::json::parse(resp.raw_body);
     } catch (const std::exception&) {
@@ -301,7 +298,6 @@ HttpResponse HttpClient::get(const std::string& url,
 
     HttpResponse resp;
     std::string body;
-    std::string request_id;
     std::string ua = user_agent();
 
     std::string full_url = url;
@@ -317,8 +313,8 @@ HttpResponse HttpClient::get(const std::string& url,
     curl_easy_setopt(curl.get(), CURLOPT_NOSIGNAL, 1L);
     curl_easy_setopt(curl.get(), CURLOPT_WRITEFUNCTION, write_to_string);
     curl_easy_setopt(curl.get(), CURLOPT_WRITEDATA, &body);
-    curl_easy_setopt(curl.get(), CURLOPT_HEADERFUNCTION, capture_request_id);
-    curl_easy_setopt(curl.get(), CURLOPT_HEADERDATA, &request_id);
+    curl_easy_setopt(curl.get(), CURLOPT_HEADERFUNCTION, capture_headers);
+    curl_easy_setopt(curl.get(), CURLOPT_HEADERDATA, &resp);
     long timeout_ms = static_cast<long>(
         (opts.timeout.count() > 0 ? opts.timeout : timeout_).count());
     if (timeout_ms <= 0) timeout_ms = kDefaultTimeoutMs;
@@ -339,7 +335,6 @@ HttpResponse HttpClient::get(const std::string& url,
     curl_easy_getinfo(curl.get(), CURLINFO_RESPONSE_CODE, &status);
     resp.http_status = static_cast<int>(status);
     resp.raw_body = std::move(body);
-    resp.request_id = std::move(request_id);
     try {
         resp.json_body = nlohmann::json::parse(resp.raw_body);
     } catch (const std::exception&) {

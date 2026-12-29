@@ -44,6 +44,8 @@ struct HttpResponse {
     std::string    raw_body;
     nlohmann::json json_body;     // parsed body, null if non-JSON
     std::string    request_id;    // X-Request-Id header value
+    std::string    content_type;        // Content-Type header value
+    std::string    content_disposition; // Content-Disposition header value
 };
 
 // GetOptions adjusts a single HttpClient::get call.
@@ -75,8 +77,10 @@ public:
     std::string api_token() const;
 
     // post_form executes a multipart-or-urlencoded POST and returns the
-    // response. Adds api_token to fields.data if not already set.
-    HttpResponse post_form(const std::string& url, FormFields fields);
+    // response. Adds api_token to fields.data if not already set. timeout, when
+    // > 0, replaces the client's timeout for this request.
+    HttpResponse post_form(const std::string& url, FormFields fields,
+                           std::chrono::milliseconds timeout = {});
 
     // get executes a GET with the given query params. Adds api_token to the
     // query unless it is already there or opts.send_token is false.
