@@ -131,7 +131,7 @@ inline const std::vector<StreamingProvider>& all_streaming_providers() {
 // Use is_public_match() / is_custom_match() to discriminate.
 struct RecognitionResult {
     std::string                       timecode;
-    std::optional<int>                audio_id;
+    std::optional<std::int64_t>       audio_id;
     std::string                       artist;
     std::string                       title;
     std::string                       album;
@@ -196,7 +196,7 @@ struct RecognitionResult {
 struct EnterpriseMatch {
     int         score = 0;
     std::string timecode;
-    std::optional<int> audio_id;
+    std::optional<std::int64_t> audio_id;
     std::string artist;
     std::string title;
     std::string album;

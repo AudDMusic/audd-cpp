@@ -31,10 +31,17 @@
 
 #include <audd/audd.hpp>
 #include "internal/client_internal.hpp"
+#include "test_api.hpp"
 #include "test_support.hpp"
 
 using audd::ErrorCategory;
+using audd_test::Answer;
+using audd_test::Api;
+using audd_test::api_error;
+using audd_test::broken;
 using audd_test::read_fixture;
+using audd_test::success;
+using audd_test::thrown_by;
 using nlohmann::json;
 using std::chrono::milliseconds;
 using std::chrono::seconds;
@@ -52,29 +59,6 @@ system_clock::time_point at(std::int64_t unix_time) {
 const system_clock::time_point kFrom = at(kStart);
 const system_clock::time_point kTo   = at(kStart + kDay);
 
-struct Answer {
-    std::string body;
-    std::string content_type        = "application/json"; // "" for none
-    std::string content_disposition = "";
-    int         status              = 200;
-    bool        broken              = false; // the connection ends before the body
-};
-
-Answer success(const std::string& result) {
-    return {R"({"status":"success","result":)" + result + "}"};
-}
-
-Answer api_error(int code, const std::string& message) {
-    return {R"({"status":"error","error":{"error_code":)" + std::to_string(code) + R"(,"error_message":")" +
-            message + R"("}})"};
-}
-
-Answer broken() {
-    Answer a;
-    a.broken = true;
-    return a;
-}
-
 // page_of returns a page with plays that have these IDs.
 Answer page_of(const std::vector<std::string>& play_ids, const std::string& next_cursor = "") {
     std::string plays;
@@ -85,87 +69,11 @@ Answer page_of(const std::vector<std::string>& play_ids, const std::string& next
                    (next_cursor.empty() ? "null" : "\"" + next_cursor + "\"") + "}");
 }
 
-// Api is a client and its server, which gives the answers one after another,
-// and then the last one again and again.
-struct Api {
-    std::mutex             mutex;
-    std::vector<Answer>    answers;
-    std::size_t            count = 0; // of the requests
-    std::string            asked_since;
-    std::string            tokens_sent;
-    std::atomic<int>       delay_ms{0}; // before each answer
-    audd::AudD             client;
-    audd_test::LocalServer server; // the last member: it stops before the others are gone
-
-    explicit Api(std::vector<Answer> a, audd::ClientConfig config = {})
-        : answers(std::move(a)), client("t", quick(std::move(config))) {
-        server.srv.Post("/(getStreamPlays|getStreamReport)/",
-                         [this](const httplib::Request& req, httplib::Response& res) { answer(req, res); });
-        // httplib always sends a content type: "none" is taken out here, and "empty" loses its value.
-        server.srv.set_post_routing_handler([](const httplib::Request&, httplib::Response& res) {
-            const std::string type = res.get_header_value("Content-Type");
-            if (type != "none" && type != "empty") return;
-            res.headers.erase("Content-Type");
-            if (type == "empty") res.headers.emplace("Content-Type", "");
-        });
-        server.start();
-        REQUIRE(server.port != 0);
-        client.internal()->api_base = server.base();
-    }
-
-    // asked returns the requests since the last call of asked(), one per line:
-    // the method and the form fields without the token.
-    std::string asked() {
-        std::lock_guard<std::mutex> lock(mutex);
-        return std::exchange(asked_since, "");
-    }
-    std::string tokens() {
-        std::lock_guard<std::mutex> lock(mutex);
-        return tokens_sent;
-    }
-
-    static audd::ClientConfig quick(audd::ClientConfig config) {
-        config.backoff_factor = milliseconds(1);
-        return config;
-    }
-
-    void answer(const httplib::Request& req, httplib::Response& res) {
-        std::this_thread::sleep_for(milliseconds(delay_ms.load()));
-        std::lock_guard<std::mutex> lock(mutex);
-        const Answer& a = answers[std::min(count++, answers.size() - 1)];
-        asked_since += req.path.substr(1, req.path.size() - 2);
-        for (const auto& field : req.params) {
-            if (field.first == "api_token") tokens_sent += field.second + " ";
-            else asked_since += " " + field.first + "=" + field.second;
-        }
-        asked_since += "\n";
-        res.status = a.status;
-        if (!a.content_disposition.empty()) res.set_header("Content-Disposition", a.content_disposition);
-        if (a.broken) {
-            res.set_content_provider(10, "application/json",
-                                     [](std::size_t, std::size_t, httplib::DataSink&) { return false; });
-        } else {
-            res.set_content(a.body, a.content_type.empty() ? "none" : a.content_type);
-        }
-    }
-};
-
 // ids returns the IDs of all the plays.
 std::string ids(const audd::StreamPlays& plays) {
     std::string out;
     for (const auto& play : plays) out += play.play_id + " ";
     return out;
-}
-
-// thrown_by returns the error of the API that `call` throws.
-audd::AudDApiError thrown_by(const std::function<void()>& call) {
-    try {
-        call();
-    } catch (const audd::AudDApiError& e) {
-        return e;
-    }
-    FAIL("no AudDApiError");
-    return audd::AudDApiError(0, "", 0, "");
 }
 
 // The four methods, each with an answer for it.
@@ -314,7 +222,7 @@ TEST_CASE("the errors of getStreamPlays") {
     const auto too_long = thrown_by(call);
     CHECK(too_long.error_code == 612);
     CHECK(too_long.category() == ErrorCategory::InvalidRequest);
-    CHECK(too_long.message.find("at most 92 days") != std::string::npos);
+    CHECK(too_long.message.find("at most 93 days") != std::string::npos);
     CHECK(thrown_by(call).category() == ErrorCategory::Subscription);
     CHECK(thrown_by(call).http_status == 502);
     CHECK_THROWS_AS(call(), audd::AudDSerializationError);
@@ -717,7 +625,7 @@ TEST_CASE("rows with missing fields and wrong types") {
     }
 }
 
-TEST_CASE("a report for more than 92 days is an error of the API") {
+TEST_CASE("a report for more than 93 days is an error of the API") {
     Api api({{read_fixture("error_612_range_too_long.json")}});
     const auto from = at(1), to = at(99999999);
     CHECK(thrown_by([&] { api.client.streams().report(from, to); }).error_code == 612);

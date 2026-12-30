@@ -216,6 +216,13 @@ bool j_bool(const nlohmann::json& j, const std::string& key) {
     return false;
 }
 
+// j_audio_id returns the ID of a song from a custom catalog, nullopt if
+// there's none.
+std::optional<std::int64_t> j_audio_id(const nlohmann::json& j) {
+    const nlohmann::json* v = find_value(j, "audio_id");
+    return v ? coerce_id(*v) : std::nullopt;
+}
+
 std::int64_t j_int64(const nlohmann::json& j, const std::string& key) {
     const nlohmann::json* v = find_value(j, key);
     if (!v) return 0;
@@ -356,7 +363,7 @@ MusicBrainzEntry parse_musicbrainz(const nlohmann::json& j) {
 RecognitionResult parse_recognition(const nlohmann::json& j) {
     RecognitionResult r;
     r.timecode     = j_str(j, "timecode");
-    if (const nlohmann::json* v = find_value(j, "audio_id")) r.audio_id = fit_int(coerce_id(*v));
+    r.audio_id     = j_audio_id(j);
     r.artist       = j_str(j, "artist");
     r.title        = j_str(j, "title");
     r.album        = j_str(j, "album");
@@ -401,9 +408,7 @@ EnterpriseChunkResult parse_enterprise_chunk(const nlohmann::json& j) {
                 EnterpriseMatch m;
                 m.score        = j_int(song, "score");
                 m.timecode     = j_str(song, "timecode");
-                if (const nlohmann::json* v = find_value(song, "audio_id")) {
-                    m.audio_id = fit_int(coerce_id(*v));
-                }
+                m.audio_id     = j_audio_id(song);
                 m.artist       = j_str(song, "artist");
                 m.title        = j_str(song, "title");
                 m.album        = j_str(song, "album");
@@ -430,9 +435,11 @@ EnterpriseChunkResult parse_enterprise_chunk(const nlohmann::json& j) {
 }
 
 std::optional<RecognitionResult> parse_recognition_body(const nlohmann::json& body) {
-    auto it = body.find("result");
-    if (it == body.end() || !it->is_object()) return std::nullopt;
-    return parse_recognition(*it);
+    const nlohmann::json* result = find_value(body, "result");
+    // A list has all the matches in a custom catalog (all=true): the first one counts.
+    if (result && result->is_array()) result = result->empty() ? nullptr : &result->front();
+    if (!result || !result->is_object()) return std::nullopt;
+    return parse_recognition(*result);
 }
 
 std::vector<EnterpriseMatch> parse_enterprise_body(const nlohmann::json& body) {
@@ -499,7 +506,7 @@ StreamCallbackSong parse_stream_callback_song(const nlohmann::json& j) {
     s.song_link    = j_str(j, "song_link");
     s.isrc         = j_str(j, "isrc");
     s.upc          = j_str(j, "upc");
-    if (const nlohmann::json* v = find_value(j, "audio_id")) s.audio_id = fit_int(coerce_id(*v));
+    s.audio_id     = j_audio_id(j);
 
     if (j.is_object()) {
         auto it = j.find("apple_music");
@@ -622,7 +629,7 @@ std::vector<StreamReportRow> parse_stream_report_body(const nlohmann::json& body
         r.label       = j_str(*j, "label");
         r.isrc        = j_str(*j, "isrc");
         r.upc         = j_str(*j, "upc");
-        if (const nlohmann::json* v = find_value(*j, "audio_id")) r.audio_id = fit_int(coerce_id(*v));
+        r.audio_id    = j_audio_id(*j);
         r.plays       = j_int(*j, "plays");
         r.play_length = j_int64(*j, "play_length");
         r.extras = extract_extras(*j, {
@@ -633,6 +640,19 @@ std::vector<StreamReportRow> parse_stream_report_body(const nlohmann::json& body
         rows.push_back(std::move(r));
     }
     return rows;
+}
+
+std::vector<CatalogSong> parse_catalog_body(const nlohmann::json& body) {
+    std::vector<CatalogSong> songs;
+    for (const auto* j : objects_in(body, "result")) {
+        CatalogSong s;
+        s.audio_id    = j_audio_id(*j).value_or(0);
+        s.duration_ms = j_int64(*j, "duration_ms");
+        s.extras = extract_extras(*j, {"audio_id", "duration_ms"});
+        s.raw_response = j->dump();
+        songs.push_back(std::move(s));
+    }
+    return songs;
 }
 
 std::string branded_message(const nlohmann::json& result) {

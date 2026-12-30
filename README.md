@@ -381,7 +381,7 @@ client.custom_catalog().add(audio_id, audd::SourceFilePath{"/path/to/track.mp3"}
 
 `add()` is sent once and never retried automatically: check the error before sending it again (an upload to an `audio_id` that already holds a song replaces it).
 
-Custom-catalog access requires a separate subscription. Contact api@audd.io to get it enabled. Subscription failures throw `audd::AudDCustomCatalogAccessError`, which carries a long, friendlier message than the generic `Subscription` category.
+Custom-catalog access requires a separate subscription. Contact api@audd.io to get it enabled. With this access, `client.recognize(...)` searches your songs instead of our music database. Subscription failures throw `audd::AudDCustomCatalogAccessError`, which carries a long, friendlier message than the generic `Subscription` category.
 
 ## Advanced
 

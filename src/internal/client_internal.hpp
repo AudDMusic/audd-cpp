@@ -28,12 +28,16 @@ struct AudD::Internal {
     mutable std::mutex                          token_mutex;
     std::string                                 api_token;
 
-    // For stored plays and airplay reports: where to ask, how long to wait for
-    // an answer (the API gives up after 1 minute for plays, and after 2 for a
-    // report), and the clock. The tests set their own.
+    // For stored plays, airplay reports and the custom catalog: where to ask,
+    // how long to wait for an answer (the API gives up after 1 minute for plays,
+    // and after 2 for a report; it can take a minute to answer about a custom
+    // catalog, and for an upload, sending the file counts, too), and the clock.
+    // The tests set their own.
     std::string                                             api_base = "https://api.audd.io";
     std::chrono::milliseconds                               plays_timeout{std::chrono::seconds(90)};
     std::chrono::milliseconds                               report_timeout{std::chrono::seconds(150)};
+    std::chrono::milliseconds                               catalog_timeout{std::chrono::seconds(90)};
+    std::chrono::milliseconds                               upload_timeout{std::chrono::seconds(300)};
     std::function<std::chrono::system_clock::time_point()>  now = std::chrono::system_clock::now;
 
     // POSTs default to RetryGate::PreUploadOnly: a POST is assumed to be
@@ -42,14 +46,13 @@ struct AudD::Internal {
     // Idempotent read endpoints served over POST (getStreams, getCallbackUrl)
     // pass RetryGate::AllConnectionErrors to keep full retry.
     nlohmann::json post_form(const std::string& url, internal::FormFields fields,
-                             bool custom_catalog_ctx = false,
                              internal::RetryGate gate = internal::RetryGate::PreUploadOnly);
-    // post_form overload that overrides max_attempts. custom_catalog().add
-    // passes max_attempts=1: an upload is sent once and never retried
-    // automatically.
-    nlohmann::json post_form(const std::string& url, internal::FormFields fields,
-                             bool custom_catalog_ctx, int max_attempts,
-                             internal::RetryGate gate = internal::RetryGate::PreUploadOnly);
+    // post sends a request to `path` and returns the answer, whatever its status
+    // is. `timeout` is for each attempt; a longer standard_timeout counts
+    // instead.
+    internal::HttpResponse post(const std::string& path, const internal::FormFields& fields,
+                                std::chrono::milliseconds timeout, internal::RetryGate gate,
+                                int max_attempts);
     nlohmann::json get(const std::string& url,
                        const std::map<std::string, std::string>& params);
 

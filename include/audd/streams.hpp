@@ -105,7 +105,7 @@ public:
 
     // report counts how often each song was played on your streams: the plays
     // that started at from_time or later, and before to_time. The range can be
-    // at most 92 days long.
+    // at most 93 days long.
     std::vector<StreamReportRow> report(std::chrono::system_clock::time_point from_time,
                                         std::chrono::system_clock::time_point to_time,
                                         const StreamReportOptions& opts = {});

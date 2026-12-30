@@ -37,6 +37,7 @@ TEST_CASE("sentinel_for_code maps known codes") {
     CHECK(sentinel_for_code(610) == ErrorCategory::StreamLimit);
     CHECK(sentinel_for_code(611) == ErrorCategory::RateLimit);
     CHECK(sentinel_for_code(613) == ErrorCategory::RateLimit);
+    CHECK(sentinel_for_code(614) == ErrorCategory::RateLimit);
     // NotReleased
     CHECK(sentinel_for_code(907) == ErrorCategory::NotReleased);
     // Blocked

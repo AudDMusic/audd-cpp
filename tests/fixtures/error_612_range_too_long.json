@@ -2,7 +2,7 @@
   "status": "error",
   "error": {
     "error_code": 612,
-    "error_message": "Getting stream plays failed: from `from_time` to `to_time` can be at most 92 days."
+    "error_message": "Getting stream plays failed: from `from_time` to `to_time` can be at most 93 days."
   },
   "request_params": {
     "from_time": "1",

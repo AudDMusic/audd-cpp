@@ -3,6 +3,7 @@
 
 #include <audd/client.hpp>
 
+#include <algorithm>
 #include <chrono>
 #include <cstdlib>
 #include <iostream>
@@ -28,6 +29,7 @@ constexpr const char* kApiBase        = "https://api.audd.io";
 constexpr const char* kEnterpriseBase = "https://enterprise.audd.io";
 constexpr const char* kTokenEnvVar    = "AUDD_API_TOKEN";
 constexpr int kHttpClientErrorFloor = 400;
+constexpr int kHttpTooLarge = 413;
 constexpr int kDeprecatedParamsCode = 51;
 
 std::string join_csv(const std::vector<std::string>& v) {
@@ -94,6 +96,13 @@ nlohmann::json decode_or_throw(HttpResponse& resp,
                                const std::function<void(const std::string&)>& on_deprecation,
                                bool custom_catalog_context) {
     if (resp.json_body.is_null()) {
+        if (custom_catalog_context && resp.http_status == kHttpTooLarge) {
+            AudDInvalidAudioError e(0, "HTTP 413: the file is too large to upload. "
+                                       "Pass its URL instead, and our server downloads it",
+                                    resp.http_status, resp.request_id);
+            e.raw_response = resp.raw_body;
+            throw e;
+        }
         if (resp.http_status >= kHttpClientErrorFloor) {
             AudDApiError e(0, "HTTP " + std::to_string(resp.http_status) +
                               " with non-JSON response body",
@@ -147,23 +156,25 @@ nlohmann::json decode_or_throw(HttpResponse& resp,
 // AudD::Internal helpers — declared in src/internal/client_internal.hpp.
 nlohmann::json AudD::Internal::post_form(const std::string& url,
                                          internal::FormFields fields,
-                                         bool custom_catalog_ctx,
                                          internal::RetryGate gate) {
-    return post_form(url, std::move(fields), custom_catalog_ctx,
-                     config.max_attempts, gate);
-}
-
-nlohmann::json AudD::Internal::post_form(const std::string& url,
-                                         internal::FormFields fields,
-                                         bool custom_catalog_ctx,
-                                         int max_attempts,
-                                         internal::RetryGate gate) {
-    auto resp = retry_on_connection_error(max_attempts, config.backoff_factor,
+    auto resp = retry_on_connection_error(config.max_attempts, config.backoff_factor,
         [&]() -> internal::HttpResponse {
             return standard_http->post_form(url, fields);
         },
         gate);
-    return decode_or_throw(resp, config.on_deprecation, custom_catalog_ctx);
+    return decode_or_throw(resp, config.on_deprecation);
+}
+
+internal::HttpResponse AudD::Internal::post(const std::string& path,
+                                            const internal::FormFields& fields,
+                                            std::chrono::milliseconds timeout,
+                                            internal::RetryGate gate, int max_attempts) {
+    return retry_on_connection_error(max_attempts, config.backoff_factor,
+        [&]() -> internal::HttpResponse {
+            return standard_http->post_form(api_base + path, fields,
+                                            std::max(timeout, config.standard_timeout));
+        },
+        gate);
 }
 
 nlohmann::json AudD::Internal::get(const std::string& url,

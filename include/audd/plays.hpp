@@ -51,7 +51,7 @@ struct StreamReportRow {
     std::string        label;
     std::string        isrc;
     std::string        upc;
-    std::optional<int> audio_id; // a song from your custom catalog
+    std::optional<std::int64_t> audio_id; // a song from your custom catalog
     int                plays = 0;
     // play_length is for how long the song was played in all of these plays
     // together, in seconds. Plays without a length count as 0, for example all
@@ -95,7 +95,7 @@ struct StreamPlaysOptions {
 // StreamPlaysPageOptions says which plays StreamsClient::plays_page returns.
 struct StreamPlaysPageOptions {
     // radio_ids, from_time and to_time are the same as in StreamPlaysOptions,
-    // but the range can be at most 92 days long.
+    // but the range can be at most 93 days long.
     std::optional<std::vector<std::int64_t>>             radio_ids;
     std::optional<std::chrono::system_clock::time_point> from_time;
     std::optional<std::chrono::system_clock::time_point> to_time;

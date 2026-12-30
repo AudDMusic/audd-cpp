@@ -29,7 +29,7 @@ struct StreamCallbackSong {
     std::string song_link;
     std::string isrc;
     std::string upc;
-    std::optional<int> audio_id; // a song from your custom catalog
+    std::optional<std::int64_t> audio_id; // a song from your custom catalog
 
     std::optional<AppleMusicMetadata> apple_music;
     std::optional<SpotifyMetadata>    spotify;

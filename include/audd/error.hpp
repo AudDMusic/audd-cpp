@@ -21,8 +21,8 @@ enum class ErrorCategory {
     Subscription,        // 904 / 905: endpoint not enabled on token
     CustomCatalogAccess, // overlay over Subscription for custom-catalog calls
     InvalidRequest,      // 50 / 51 / 600 / 601 / 602 / 612 / 700 / 701 / 702 / 906
-    InvalidAudio,        // 300 / 400 / 500
-    RateLimit,           // 611 / 613
+    InvalidAudio,        // 300 / 400 / 500, an upload that's too large
+    RateLimit,           // 611 / 613 / 614
     StreamLimit,         // 610
     NotReleased,         // 907
     Blocked,             // 19 / 31337
@@ -70,7 +70,7 @@ inline ErrorCategory sentinel_for_code(int code) noexcept {
         case 300: case 400: case 500:
             return ErrorCategory::InvalidAudio;
         case 610: return ErrorCategory::StreamLimit;
-        case 611: case 613: return ErrorCategory::RateLimit;
+        case 611: case 613: case 614: return ErrorCategory::RateLimit;
         case 907: return ErrorCategory::NotReleased;
         case 19:  case 31337:
             return ErrorCategory::Blocked;
@@ -137,7 +137,20 @@ public:
     }
 };
 
-// AudDCustomCatalogAccessError is raised specifically from CustomCatalog::add
+// AudDInvalidAudioError is an AudDApiError whose category is always
+// InvalidAudio. It is raised without an AudD numeric code (error_code 0) when
+// the file is too large to be uploaded (HTTP 413).
+class AudDInvalidAudioError : public AudDApiError {
+public:
+    AudDInvalidAudioError(int code, std::string msg, int http_status_, std::string request_id_)
+        : AudDApiError(code, std::move(msg), http_status_, std::move(request_id_)) {}
+
+    ErrorCategory category() const noexcept override {
+        return ErrorCategory::InvalidAudio;
+    }
+};
+
+// AudDCustomCatalogAccessError is raised by every method of CustomCatalogClient
 // when the token lacks subscription access (codes 904/905 in that context).
 // Carries a long, friendlier message that disambiguates the common
 // custom-catalog footgun (custom catalog isn't recognition).
@@ -158,7 +171,7 @@ public:
 private:
     static std::string build_message(const std::string& server_msg) {
         return std::string(
-            "Adding songs to your custom catalog requires enterprise access "
+            "Using a custom catalog requires enterprise access "
             "that isn't enabled on your account.\n\n"
             "Note: the custom-catalog endpoint is for adding songs to your "
             "private fingerprint database, not for music recognition. If you "

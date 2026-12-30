@@ -30,7 +30,7 @@ namespace {
 using std::chrono::system_clock;
 using Fields = std::map<std::string, std::string>;
 
-// One request can ask for at most 92 days, so plays() splits a longer range
+// One request can ask for at most 93 days, so plays() splits a longer range
 // into parts of 90 days. A rest of up to a day goes into the last part: on its
 // own, "the last 5 seconds" would begin in the API's future if the clock here
 // is a bit fast.
@@ -102,17 +102,11 @@ Fields report_fields(system_clock::time_point from_time, system_clock::time_poin
 }
 
 // read sends a request for plays or a report. These only read, so it's safe to
-// retry any transport failure. `timeout` is for each attempt; a longer
-// standard_timeout counts instead.
+// retry any transport failure.
 internal::HttpResponse read(AudD::Internal& client, const char* path, const Fields& fields,
                             std::chrono::milliseconds timeout) {
-    return internal::retry_on_connection_error(
-        client.config.max_attempts, client.config.backoff_factor,
-        [&] {
-            return client.standard_http->post_form(client.api_base + path, {fields, std::nullopt},
-                                                   std::max(timeout, client.config.standard_timeout));
-        },
-        internal::RetryGate::AllConnectionErrors);
+    return client.post(path, {fields, std::nullopt}, timeout,
+                       internal::RetryGate::AllConnectionErrors, client.config.max_attempts);
 }
 
 StreamPlaysPage get_page(AudD::Internal& client, const Fields& fields) {

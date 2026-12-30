@@ -12,6 +12,7 @@
 #include <nlohmann/json.hpp>
 
 #include <audd/callback.hpp>
+#include <audd/custom_catalog.hpp>
 #include <audd/plays.hpp>
 #include <audd/recognition.hpp>
 
@@ -73,6 +74,9 @@ StreamCallbackNotification          parse_stream_callback_notification(const nlo
 // and the rows of an airplay report in the answer to plays_page() and report().
 StreamPlaysPage                     parse_stream_plays_body(const nlohmann::json& body);
 std::vector<StreamReportRow>        parse_stream_report_body(const nlohmann::json& body);
+
+// parse_catalog_body returns the songs in the answer to custom_catalog().list().
+std::vector<CatalogSong>            parse_catalog_body(const nlohmann::json& body);
 
 // raise_from_error_response inspects a {status: error} body and throws the
 // appropriate typed AudDApiError / AudDCustomCatalogAccessError.

@@ -7,6 +7,8 @@
 //
 //   AUDD_API_TOKEN=your-token ./custom_catalog_add 42 /path/to/track.mp3
 
+#include <cstdint>
+#include <cstdlib>
 #include <iostream>
 
 #include <audd/audd.hpp>
@@ -16,7 +18,7 @@ int main(int argc, char** argv) {
         std::cerr << "usage: " << argv[0] << " <audio_id> <file-or-url>\n";
         return 2;
     }
-    int audio_id = std::atoi(argv[1]);
+    const std::int64_t audio_id = std::atoll(argv[1]);
     audd::AudD client("");
 
     try {
