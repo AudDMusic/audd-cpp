@@ -78,6 +78,18 @@ TEST_CASE("start_seconds and end_seconds are exact to the millisecond") {
     CHECK(matches[0].end_seconds.value() == 33.98);
 }
 
+// A match from a custom catalog can come without one. An end of 0 would be
+// before the start.
+TEST_CASE("without an end_offset, the end is unknown") {
+    auto matches = flatten(nlohmann::json::parse(
+        R"([{"offset": "00:24", "songs": [{"audio_id": 7, "start_offset": 1}, {"audio_id": 8, "start_offset": 1, "end_offset": 0}]}])"));
+    REQUIRE(matches.size() == 2);
+    for (const auto& m : matches) {
+        CHECK(m.start_seconds.value() == 24.001);
+        CHECK_FALSE(m.end_seconds.has_value());
+    }
+}
+
 TEST_CASE("enterprise list entries that are no objects are skipped") {
     auto matches = flatten(nlohmann::json::parse(
         R"([1, null, "x", [], {"offset": "00:12", "songs": [1, null, "x", {"title": "T"}]}, {"songs": "x"}])"));

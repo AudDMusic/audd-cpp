@@ -210,7 +210,8 @@ struct EnterpriseMatch {
     // start_seconds / end_seconds are where the match plays within the user's
     // file, in seconds: the chunk's file offset plus start_offset / end_offset.
     // Computed by the SDK (not wire fields); std::nullopt when the chunk
-    // carried no parseable offset.
+    // carried no parseable offset, and end_seconds also when the match has no
+    // end_offset.
     std::optional<double> start_seconds;
     std::optional<double> end_seconds;
 

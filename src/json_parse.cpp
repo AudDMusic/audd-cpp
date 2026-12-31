@@ -458,7 +458,8 @@ std::vector<EnterpriseMatch> parse_enterprise_body(const nlohmann::json& body) {
             if (base) {
                 const double base_ms = std::round(*base * 1000.0);
                 song.start_seconds = (base_ms + song.start_offset) / 1000.0;
-                song.end_seconds   = (base_ms + song.end_offset) / 1000.0;
+                // Without an end_offset, the end is unknown.
+                if (song.end_offset != 0) song.end_seconds = (base_ms + song.end_offset) / 1000.0;
             }
             out.push_back(std::move(song));
         }
