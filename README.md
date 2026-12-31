@@ -9,25 +9,25 @@ The API itself is so simple that it can easily be used even without an SDK: [doc
 
 ## Hello, AudD
 
-Requires a C++17 compiler and libcurl (Ubuntu: `apt install libcurl4-openssl-dev`; macOS already has it). Add the SDK to your CMake project:
+Requires a C++17 compiler and libcurl (Ubuntu: `apt install libcurl4-openssl-dev`; Windows: `vcpkg install curl`; macOS already has it). Add the SDK to your CMake project:
 
 ```cmake
 # CMakeLists.txt
 include(FetchContent)
 FetchContent_Declare(audd
     GIT_REPOSITORY https://github.com/AudDMusic/audd-cpp.git
-    GIT_TAG        v1.5.18
+    GIT_TAG        v1.6.0
 )
 FetchContent_MakeAvailable(audd)
 target_link_libraries(your_app PRIVATE audd::audd)
 ```
 
-On Windows, Microsoft's compiler can't build version 1.5.18. Until the next version is out, write `GIT_TAG main`, run `vcpkg install curl`, and pass vcpkg's toolchain file to CMake: `-DCMAKE_TOOLCHAIN_FILE=C:/path/to/vcpkg/scripts/buildsystems/vcpkg.cmake`.
+On Windows, pass vcpkg's toolchain file to CMake, so that it finds libcurl: `-DCMAKE_TOOLCHAIN_FILE=C:/path/to/vcpkg/scripts/buildsystems/vcpkg.cmake`.
 
 To install it once for every project instead:
 
 ```sh
-git clone --branch v1.5.18 https://github.com/AudDMusic/audd-cpp.git
+git clone --branch v1.6.0 https://github.com/AudDMusic/audd-cpp.git
 cmake -S audd-cpp -B audd-cpp/build
 cmake --build audd-cpp/build
 sudo cmake --install audd-cpp/build
@@ -78,11 +78,11 @@ for (const auto& m : client.recognize_enterprise(audd::SourceFilePath{"/path/to/
 }
 ```
 
-Each `EnterpriseMatch` carries the same core tags plus `score`, `isrc`, `upc`, and `start_seconds` / `end_seconds` — where the match plays in your file, in seconds. These are precise because the SDK requests accurate offsets by default; pass `opts.accurate_offsets = false` to turn that off. Behind them, `start_offset` / `end_offset` are the raw fragment-relative milliseconds. Access to `isrc`, `upc`, and `score` requires a Startup plan or higher — [contact us](mailto:api@audd.io) for enterprise features. A match from your [custom catalog](#custom-catalog-advanced) carries `audio_id` instead of artist/title; check `m.is_custom_match()` and read `*m.audio_id`.
+Each `EnterpriseMatch` carries the same core tags plus `score`, `isrc`, `upc`, and `start_seconds` / `end_seconds` — where the match plays in your file, in seconds. These are precise because the SDK requests accurate offsets by default; pass `opts.accurate_offsets = false` to turn that off. If the response doesn't say where the song ends, `end_seconds` is `std::nullopt`. Behind them, `start_offset` / `end_offset` are the raw fragment-relative milliseconds. Access to `isrc`, `upc`, and `score` requires a Startup plan or higher — [contact us](mailto:api@audd.io) for enterprise features. A match from your [custom catalog](#custom-catalog-advanced) carries `audio_id` instead of artist/title; check `m.is_custom_match()` and read `*m.audio_id`.
 
 Every blocking method has an `_async` twin returning `std::future`: `recognize_async`, `recognize_enterprise_async`, `streams().add_async`, etc. Reach for the future-based form when you want non-blocking dispatch from a UI thread or want to fan out concurrent calls. Keep the `AudD` client alive until every future has completed — the async work borrows the client. The same applies to `streams().longpoll(...)`: keep the client alive until the poll is stopped.
 
-The library is single-target (`audd::audd`); link it and `#include <audd/audd.hpp>`.
+The library is single-target (`audd::audd`); link it and `#include <audd/audd.hpp>`. On Windows, it's a static library unless you set `AUDD_BUILD_SHARED` to `ON`.
 
 ## Authentication
 
@@ -133,7 +133,7 @@ for (const auto& [provider, url] : result->streaming_urls()) {
 }
 ```
 
-All texts are UTF-8, also the paths of files. On Windows, call `SetConsoleOutputCP(CP_UTF8)` before you print them to the console.
+All texts are UTF-8, also the paths of files. On Windows, call `SetConsoleOutputCP(CP_UTF8)` from `windows.h` before you print them to the console.
 
 If you need provider-specific metadata blocks, opt in per call. Request only what you need — each provider you ask for adds latency:
 
@@ -181,7 +181,7 @@ Typed parameters win on collision.
 
 ## Errors
 
-Every error from the API or the network derives from `audd::AudDError`. A mistake in the arguments themselves throws `std::invalid_argument`: a `recognize()` string that is neither an `http(s)://` URL nor an existing file, or an empty token passed to `set_api_token()`. Discriminate `AudDError` by category:
+Every error from the API or the network derives from `audd::AudDError`. A mistake in the arguments themselves throws `std::invalid_argument`: a `recognize()` string that is neither an `http(s)://` URL nor an existing file, a file that can't be opened, or an empty token passed to `set_api_token()`. Discriminate `AudDError` by category:
 
 ```cpp
 try {
@@ -199,7 +199,7 @@ try {
             // 300 / 400 / 500 — audio is the problem
             break;
         case audd::ErrorCategory::RateLimit:
-            // 611 — back off and retry
+            // 611 / 613 / 614 — back off and retry
             break;
         case audd::ErrorCategory::Server:
             // 5xx, non-JSON gateway responses
@@ -242,6 +242,8 @@ audd::AudD client("your-api-token", cfg);
 
 A call is tried again when no connection could be made (DNS, TCP, TLS), up to `max_attempts` times in all, with exponential backoff. After a timeout, or when the connection breaks after the audio was sent, a recognition isn't sent again, because the server may already have it. HTTP errors aren't retried. Calls that only read, such as `streams().list()`, are tried again after any network failure. With `cfg.max_attempts = 1`, every call is sent once.
 
+An attempt to get [past plays](#past-plays-and-airplay-reports) or an answer about the [custom catalog](#custom-catalog-advanced) can take 90 seconds, one to get an airplay report 150, and an upload to the custom catalog 5 minutes. If `cfg.standard_timeout` is longer, it counts instead.
+
 ## Observability
 
 `cfg.on_event` receives a structured `AudDEvent` for every `Request` / `Response` / `Exception` on the wire — method/URL/status/elapsed/request_id, no api_token, no body bytes:
@@ -261,7 +263,7 @@ Hook errors are swallowed by the SDK — observability never breaks the request 
 
 ## Streams
 
-Stream recognition turns AudD into a continuous monitor for an audio stream (internet radio, Twitch, YouTube live, raw HLS/Icecast) and notifies you for every recognized song. Set up streams once, then either receive matches via a callback URL or poll for them.
+Stream recognition turns AudD into a continuous monitor for an audio stream (internet radio, Twitch, YouTube live, raw HLS/Icecast) and notifies you for every recognized song. Set up streams once, then receive matches via a callback URL, poll for them, or [read the plays later](#past-plays-and-airplay-reports).
 
 ```cpp
 auto& streams = client.streams();
@@ -370,6 +372,48 @@ The terminal error is reserved for requests the server rejects: for example, an 
 
 `audd::derive_longpoll_category(token, radio_id)` is also available as a free function — useful for computing categories on a server and shipping them to a frontend without leaking the api_token. The longpoll requests themselves never carry the token, so a client constructed without one can poll such a category: `audd::AudD consumer(""); auto poll = consumer.streams().longpoll(category);`.
 
+### Past plays and airplay reports
+
+AudD stores the plays of your streams for 13 months, so you can also read them later, without a server of your own. `streams.plays()` goes through all the plays in a time range:
+
+```cpp
+const auto start = std::chrono::system_clock::from_time_t(1797724800); // December 20, 2026, 00:00 UTC
+const auto end   = start + std::chrono::hours(7 * 24);
+
+audd::StreamPlaysOptions opts;
+opts.radio_ids = {42};
+opts.from_time = start;
+opts.to_time   = end;
+for (const auto& play : streams.plays(opts)) {
+    std::cout << play.timestamp << " " << play.song.artist << " - " << play.song.title << "\n";
+}
+```
+
+A play has everything that a match from a callback has, and also a `play_id` and a `start_time`. Leave out the `radio_ids` to get the plays of all your streams, or list several IDs. Without times, you get the last 24 hours. `plays_page()` returns a single page with a `next_cursor`, for example for a web page with a "Next" button.
+
+Times are `std::chrono::system_clock::time_point`. `from_time_t()` makes one from seconds since 1970 (UTC), and with C++20 you can write the date itself: `std::chrono::sys_days{std::chrono::December / 20 / 2026}` is the beginning of that day in UTC. Don't use `std::mktime()` for it, which reads a date as local time.
+
+`streams.report()` counts the plays of each song:
+
+```cpp
+audd::StreamReportOptions by_song;
+by_song.group_by = {"song"};
+for (const auto& row : streams.report(start, end, by_song)) {
+    std::cout << row.plays << " " << row.artist << " - " << row.title << "\n";
+}
+```
+
+Without `group_by`, there's a row for each stream, song and day. The days are in UTC, or in the time zone that you set as `timezone`, for example `Europe/Berlin`. If you set one, let the report begin and end at midnight there, too: otherwise, the first and the last day aren't complete.
+
+`report_file()` gets the report as a CSV or Excel file:
+
+```cpp
+const auto file = streams.report_file(start, end, "xlsx");
+std::ofstream(file.filename, std::ios::binary) << file.content;
+```
+
+A report can cover up to 93 days, and `plays()` any number of days. The first stored plays are from December 19, 2026, and plays are stored only while your account has a callback URL (`https://audd.tech/empty/` is enough). `plays_page()`, `report()` and `report_file()` have `_async` twins. `plays()` has none, because its requests are sent while your loop runs. The [docs](https://docs.audd.io/streams#past-plays-and-airplay-reports) have all the fields.
+
 ## Custom catalog (advanced)
 
 > [!WARNING]
@@ -377,7 +421,15 @@ The terminal error is reserved for requests the server rejects: for example, an 
 
 ```cpp
 client.custom_catalog().add(audio_id, audd::SourceFilePath{"/path/to/track.mp3"});
+
+for (const auto& song : client.custom_catalog().list()) {
+    std::cout << song.audio_id << " " << song.duration_ms << "\n";
+}
+
+client.custom_catalog().del(audio_id);
 ```
+
+The formats and the limits are in the [documentation](https://docs.audd.io/upload_audio_endpoint).
 
 `add()` is sent once and never retried automatically: check the error before sending it again (an upload to an `audio_id` that already holds a song replaces it).
 
